@@ -34,9 +34,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${firaSans.variable} ${firaCode.variable} h-full overflow-x-clip`}
+      className={`${firaSans.variable} ${firaCode.variable} h-full overflow-x-hidden`}
     >
-      <body className="min-h-full overflow-x-clip">
+      <body className="min-h-full w-full max-w-[100vw] overflow-x-hidden">
         <Providers>{children}</Providers>
       </body>
     </html>

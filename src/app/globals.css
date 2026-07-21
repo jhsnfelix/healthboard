@@ -49,8 +49,9 @@
 
 html {
   color-scheme: dark;
-  /* Prevent chart/flex children from forcing page-wide horizontal scroll. */
-  overflow-x: clip;
+  /* iOS Safari still scrolls past clip in some cases — use hidden. */
+  overflow-x: hidden;
+  max-width: 100%;
 }
 
 body {
@@ -58,14 +59,33 @@ body {
   color: var(--text);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
+  overflow-x: hidden;
+  max-width: 100%;
+  position: relative;
 }
 
-/* Charts and flex rows need this so ResponsiveContainer stays inside the viewport. */
+/*
+ * Recharts ResponsiveContainer often measures wider than its parent on mobile.
+ * Absolute fill + max-width on the SVG keeps charts inside the card.
+ */
 .chart-frame {
+  position: relative;
   width: 100%;
+  max-width: 100%;
   min-width: 0;
   overflow: hidden;
+}
+
+.chart-frame > .recharts-responsive-container {
+  position: absolute !important;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.recharts-wrapper,
+.recharts-surface {
+  max-width: 100% !important;
 }
 
 /* Tabular numerals for all metric readouts. */

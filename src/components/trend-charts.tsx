@@ -19,14 +19,19 @@ import { daysAgoMs } from "@/lib/format";
 
 type MetricKey = "recovery" | "hrv" | "rhr" | "sleepHours" | "strain";
 
-const METRICS: { key: MetricKey; label: string; unit: string; digits: number }[] =
-  [
-    { key: "recovery", label: "Recovery", unit: "%", digits: 0 },
-    { key: "hrv", label: "HRV", unit: "ms", digits: 0 },
-    { key: "rhr", label: "Resting HR", unit: "bpm", digits: 0 },
-    { key: "sleepHours", label: "Sleep", unit: "h", digits: 1 },
-    { key: "strain", label: "Strain", unit: "", digits: 1 },
-  ];
+const METRICS: {
+  key: MetricKey;
+  label: string;
+  short: string;
+  unit: string;
+  digits: number;
+}[] = [
+  { key: "recovery", label: "Recovery", short: "Rec", unit: "%", digits: 0 },
+  { key: "hrv", label: "HRV", short: "HRV", unit: "ms", digits: 0 },
+  { key: "rhr", label: "Resting HR", short: "RHR", unit: "bpm", digits: 0 },
+  { key: "sleepHours", label: "Sleep", short: "Sleep", unit: "h", digits: 1 },
+  { key: "strain", label: "Strain", short: "Strain", unit: "", digits: 1 },
+];
 
 type ChartRow = { date: string } & Partial<Record<Source, number | null>>;
 
@@ -62,45 +67,43 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
   }, [points, metric, days]);
 
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-panel p-4 sm:p-5">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+    <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-panel p-3 sm:p-5">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs uppercase tracking-widest text-text-faint">
           Trends
         </h2>
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-          <div className="-mx-1 max-w-full overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex w-max overflow-hidden rounded-md border border-border">
-              {METRICS.map((m) => (
-                <button
-                  key={m.key}
-                  onClick={() => setMetric(m.key)}
-                  className={`cursor-pointer whitespace-nowrap px-2.5 py-1 text-xs transition-colors ${
-                    metric === m.key
-                      ? "bg-panel-2 text-text"
-                      : "text-text-dim hover:text-text"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex w-fit overflow-hidden rounded-md border border-border">
-            {([30, 90] as const).map((d) => (
-              <button
-                key={d}
-                onClick={() => setDays(d)}
-                className={`cursor-pointer px-2.5 py-1 text-xs transition-colors ${
-                  days === d
-                    ? "bg-panel-2 text-text"
-                    : "text-text-dim hover:text-text"
-                }`}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
+        <div className="flex shrink-0 overflow-hidden rounded-md border border-border">
+          {([30, 90] as const).map((d) => (
+            <button
+              key={d}
+              onClick={() => setDays(d)}
+              className={`cursor-pointer px-2 py-1 text-xs transition-colors sm:px-2.5 ${
+                days === d
+                  ? "bg-panel-2 text-text"
+                  : "text-text-dim hover:text-text"
+              }`}
+            >
+              {d}d
+            </button>
+          ))}
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {METRICS.map((m) => (
+          <button
+            key={m.key}
+            onClick={() => setMetric(m.key)}
+            className={`cursor-pointer rounded-md border px-2 py-1 text-xs transition-colors ${
+              metric === m.key
+                ? "border-border-strong bg-panel-2 text-text"
+                : "border-border text-text-dim hover:text-text"
+            }`}
+          >
+            <span className="sm:hidden">{m.short}</span>
+            <span className="hidden sm:inline">{m.label}</span>
+          </button>
+        ))}
       </div>
 
       {rows.length === 0 ? (
@@ -109,7 +112,7 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
         </p>
       ) : (
         <>
-          <div className="chart-frame h-52 w-full sm:h-64">
+          <div className="chart-frame h-52 sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={rows}
@@ -120,13 +123,13 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
                   dataKey="date"
                   tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                   tickFormatter={(d: string) => d.slice(5)}
-                  minTickGap={28}
+                  minTickGap={36}
                   stroke="var(--border-strong)"
                 />
                 <YAxis
                   tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                   stroke="var(--border-strong)"
-                  width={36}
+                  width={32}
                 />
                 <Tooltip
                   contentStyle={{

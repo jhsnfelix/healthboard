@@ -35,9 +35,9 @@ export default async function DayDetailPage({
   for (const c of connections) lastSyncBySource[c.source] = c.lastSyncAt;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden">
       <TopBar email={user.email} />
-      <main className="mx-auto max-w-5xl space-y-5 px-3 py-4 sm:px-6 sm:py-6">
+      <main className="mx-auto w-full max-w-5xl space-y-5 overflow-x-hidden px-3 py-4 sm:px-6 sm:py-6">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-text-dim transition-colors hover:text-text"

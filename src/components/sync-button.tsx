@@ -58,18 +58,21 @@ export function SyncButton({ compact = false }: { compact?: boolean }) {
     tone === "ok" ? "text-good" : tone === "warn" ? "text-warn" : "text-bad";
 
   return (
-    <div className="flex min-w-0 max-w-full items-center gap-2 sm:gap-3">
+    <div className="flex items-center gap-2">
       <button
         onClick={run}
         disabled={state === "syncing"}
-        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-panel-2 px-2.5 py-1.5 text-sm text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-60 sm:gap-2 sm:px-3"
+        className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border-strong bg-panel-2 text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-60 sm:h-auto sm:w-auto sm:gap-2 sm:px-3 sm:py-1.5"
         aria-label={state === "syncing" ? "Syncing" : "Sync now"}
+        title={state === "syncing" ? "Syncing…" : "Sync now"}
       >
         <RefreshCw
           size={15}
           className={state === "syncing" ? "animate-spin" : ""}
         />
-        {state === "syncing" ? "Syncing…" : compact ? "Sync" : "Sync now"}
+        <span className="hidden sm:inline">
+          {state === "syncing" ? "Syncing…" : compact ? "Sync" : "Sync now"}
+        </span>
       </button>
       {msg ? (
         <span
