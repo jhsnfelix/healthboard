@@ -39,10 +39,10 @@ export function SyncButton({ compact = false }: { compact?: boolean }) {
           report.sources.length === 0
             ? "No sources connected"
             : report.overall === "partial"
-              ? `Partial sync · ${totals.n} new / ${totals.m} updated`
+              ? `Partial · ${totals.n}/${totals.m}`
               : report.overall === "error"
                 ? "All sources failed"
-                : `${totals.n} new / ${totals.m} updated`,
+                : `${totals.n} new / ${totals.m} upd`,
         );
         router.refresh();
       }
@@ -58,19 +58,27 @@ export function SyncButton({ compact = false }: { compact?: boolean }) {
     tone === "ok" ? "text-good" : tone === "warn" ? "text-warn" : "text-bad";
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 max-w-full items-center gap-2 sm:gap-3">
       <button
         onClick={run}
         disabled={state === "syncing"}
-        className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border-strong bg-panel-2 px-3 py-1.5 text-sm text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-60"
+        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border-strong bg-panel-2 px-2.5 py-1.5 text-sm text-text transition-colors hover:border-accent hover:text-accent disabled:cursor-wait disabled:opacity-60 sm:gap-2 sm:px-3"
+        aria-label={state === "syncing" ? "Syncing" : "Sync now"}
       >
         <RefreshCw
           size={15}
           className={state === "syncing" ? "animate-spin" : ""}
         />
-        {compact ? "Sync" : "Sync now"}
+        {state === "syncing" ? "Syncing…" : compact ? "Sync" : "Sync now"}
       </button>
-      {msg ? <span className={`text-xs ${toneColor}`}>{msg}</span> : null}
+      {msg ? (
+        <span
+          className={`hidden max-w-[10rem] truncate text-xs md:inline ${toneColor}`}
+          title={msg}
+        >
+          {msg}
+        </span>
+      ) : null}
     </div>
   );
 }

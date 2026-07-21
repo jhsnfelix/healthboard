@@ -43,17 +43,19 @@ function StatVsBaseline({
       : "text-bad";
 
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-panel-2 p-3">
-      <span className="text-[11px] uppercase tracking-wide text-text-faint">
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-panel-2 p-2.5 sm:p-3">
+      <span className="text-[10px] uppercase tracking-wide text-text-faint sm:text-[11px]">
         {label}
       </span>
-      <span className="tnum font-mono text-xl leading-none text-text">
+      <span className="tnum font-mono text-lg leading-none text-text sm:text-xl">
         {value == null ? "—" : fmtNum(value, digits)}
         {unit ? (
-          <span className="ml-1 text-xs font-normal text-text-dim">{unit}</span>
+          <span className="ml-1 text-[11px] font-normal text-text-dim sm:text-xs">
+            {unit}
+          </span>
         ) : null}
       </span>
-      <span className={`flex items-center gap-0.5 text-[11px] ${color}`}>
+      <span className={`flex items-center gap-0.5 text-[10px] sm:text-[11px] ${color}`}>
         {meaningful ? (
           <>
             {up ? <ArrowUp size={11} /> : <ArrowDown size={11} />}
@@ -92,14 +94,14 @@ function LoadRatioStat({ acwr }: { acwr: number | null }) {
             ? "text-good"
             : "text-text-dim";
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-border bg-panel-2 p-3">
-      <span className="text-[11px] uppercase tracking-wide text-text-faint">
+    <div className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-panel-2 p-2.5 sm:p-3">
+      <span className="text-[10px] uppercase tracking-wide text-text-faint sm:text-[11px]">
         Load ratio
       </span>
-      <span className="tnum font-mono text-xl leading-none text-text">
+      <span className="tnum font-mono text-lg leading-none text-text sm:text-xl">
         {acwr == null ? "—" : acwr.toFixed(2)}
       </span>
-      <span className={`text-[11px] ${color}`}>{label}</span>
+      <span className={`text-[10px] sm:text-[11px] ${color}`}>{label}</span>
     </div>
   );
 }
@@ -118,9 +120,9 @@ function FlagRow({ flag }: { flag: DerivedFlag }) {
         ? "text-warn"
         : "text-good";
   return (
-    <li className="flex items-center gap-2 text-sm text-text-dim">
-      <Icon size={15} className={color} />
-      {flag.message}
+    <li className="flex items-start gap-2 text-sm text-text-dim">
+      <Icon size={15} className={`mt-0.5 shrink-0 ${color}`} />
+      <span className="min-w-0">{flag.message}</span>
     </li>
   );
 }
@@ -140,7 +142,7 @@ export function DailyBriefing({
 }) {
   if (!briefing) {
     return (
-      <section className="fade-in rounded-xl border border-border-strong bg-panel p-6">
+      <section className="fade-in rounded-xl border border-border-strong bg-panel p-4 sm:p-6">
         <h2 className="mb-2 text-xs uppercase tracking-widest text-text-faint">
           Daily briefing
         </h2>
@@ -156,30 +158,33 @@ export function DailyBriefing({
   const insights = briefing.insights ?? [];
 
   return (
-    <section className="fade-in space-y-5 rounded-xl border border-border-strong bg-panel p-5 sm:p-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
+    <section className="fade-in min-w-0 space-y-4 rounded-xl border border-border-strong bg-panel p-4 sm:space-y-5 sm:p-6">
+      <header className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
+        <div className="shrink-0 sm:hidden">
+          <RecoveryGauge score={briefing.readiness} size={72} />
+        </div>
+        <div className="hidden shrink-0 sm:block">
           <RecoveryGauge score={briefing.readiness} size={88} />
-          <div>
-            <div className="mb-1 flex items-center gap-2">
-              <Sparkles size={13} className="text-accent" />
-              <h2 className="text-xs uppercase tracking-widest text-text-faint">
-                Daily briefing · {fmtDate(briefing.day)}
-              </h2>
-            </div>
-            <p className="max-w-xl text-lg font-medium leading-snug text-text">
-              {briefing.headline}
-            </p>
-            {briefing.readiness_sentence ? (
-              <p className="mt-1 text-sm text-text-dim">
-                {briefing.readiness_sentence}
-              </p>
-            ) : null}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex min-w-0 items-center gap-2">
+            <Sparkles size={13} className="shrink-0 text-accent" />
+            <h2 className="truncate text-[11px] uppercase tracking-widest text-text-faint sm:text-xs">
+              Daily briefing · {fmtDate(briefing.day)}
+            </h2>
           </div>
+          <p className="text-base font-medium leading-snug text-text sm:text-lg">
+            {briefing.headline}
+          </p>
+          {briefing.readiness_sentence ? (
+            <p className="mt-1 text-sm text-text-dim">
+              {briefing.readiness_sentence}
+            </p>
+          ) : null}
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
         <StatVsBaseline
           label="Recovery"
           value={briefing.recovery}
@@ -206,17 +211,19 @@ export function DailyBriefing({
           unit="h"
           digits={1}
         />
-        <LoadRatioStat acwr={briefing.acwr} />
+        <div className="col-span-2 sm:col-span-1">
+          <LoadRatioStat acwr={briefing.acwr} />
+        </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-lg border border-border bg-panel-2 p-4">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="min-w-0 rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
           <h3 className="mb-3 text-xs uppercase tracking-widest text-text-faint">
             Load vs. recovery
           </h3>
           <LoadRecoveryChart points={series} />
         </div>
-        <div className="rounded-lg border border-border bg-panel-2 p-4">
+        <div className="min-w-0 rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
           <BodyVolumeChart points={series} />
         </div>
       </div>
@@ -224,7 +231,7 @@ export function DailyBriefing({
       {flags.length > 0 || insights.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {flags.length > 0 ? (
-            <div className="rounded-lg border border-border bg-panel-2 p-4">
+            <div className="rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
               <h3 className="mb-2 text-xs uppercase tracking-widest text-text-faint">
                 Flags & streaks
               </h3>
@@ -236,7 +243,7 @@ export function DailyBriefing({
             </div>
           ) : null}
           {insights.length > 0 ? (
-            <div className="rounded-lg border border-border bg-panel-2 p-4">
+            <div className="rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
               <h3 className="mb-2 text-xs uppercase tracking-widest text-text-faint">
                 Patterns
               </h3>
@@ -244,7 +251,7 @@ export function DailyBriefing({
                 {insights.map((ins, i) => (
                   <li
                     key={`${ins.type}-${i}`}
-                    className="flex flex-col text-sm text-text-dim"
+                    className="flex min-w-0 flex-col text-sm text-text-dim"
                   >
                     <span className="text-text">{ins.message}</span>
                     {ins.detail ? (

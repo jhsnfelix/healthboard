@@ -36,12 +36,12 @@ export function BodyVolumeChart({
   const label = metric === "weight" ? "Weight (smoothed)" : "Body fat (smoothed)";
 
   return (
-    <div>
-      <div className="mb-3 flex items-center justify-between gap-3">
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <span className="text-xs uppercase tracking-widest text-text-faint">
           Body vs. training volume
         </span>
-        <div className="flex overflow-hidden rounded-md border border-border">
+        <div className="flex w-fit overflow-hidden rounded-md border border-border">
           {(["weight", "fat"] as const).map((m) => (
             <button
               key={m}
@@ -59,20 +59,28 @@ export function BodyVolumeChart({
       </div>
 
       {!hasBody ? (
-        <p className="py-12 text-center text-sm text-text-dim">
+        <p className="py-10 text-center text-sm text-text-dim sm:py-12">
           No body-composition history yet — connect Withings and sync.
         </p>
       ) : (
-        <div className="h-56 w-full">
+        <div className="chart-frame h-48 w-full sm:h-56">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={rows}
-              margin={{ top: 8, right: 8, bottom: 0, left: -18 }}
+              margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
             >
               <defs>
                 <linearGradient id="volFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--border-strong)" stopOpacity={0.5} />
-                  <stop offset="100%" stopColor="var(--border-strong)" stopOpacity={0} />
+                  <stop
+                    offset="0%"
+                    stopColor="var(--border-strong)"
+                    stopOpacity={0.5}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--border-strong)"
+                    stopOpacity={0}
+                  />
                 </linearGradient>
               </defs>
               <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
@@ -80,7 +88,7 @@ export function BodyVolumeChart({
                 dataKey="date"
                 tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                 tickFormatter={(d: string) => d.slice(5)}
-                minTickGap={24}
+                minTickGap={28}
                 stroke="var(--border-strong)"
               />
               <YAxis
@@ -88,9 +96,14 @@ export function BodyVolumeChart({
                 domain={["auto", "auto"]}
                 tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                 stroke="var(--border-strong)"
-                width={44}
+                width={36}
               />
-              <YAxis yAxisId="vol" orientation="right" hide domain={[0, "auto"]} />
+              <YAxis
+                yAxisId="vol"
+                orientation="right"
+                hide
+                domain={[0, "auto"]}
+              />
               <Tooltip
                 contentStyle={{
                   background: "var(--panel-2)",

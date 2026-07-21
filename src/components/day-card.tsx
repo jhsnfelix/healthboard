@@ -25,19 +25,25 @@ function SourcePanel({
   const stale = isStale(lastSyncAt);
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border bg-panel-2 p-4">
-      <div className="flex items-center justify-between">
+    <div className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
         <SourceBadge source={source} />
         {stale ? (
-          <span className="rounded bg-warn/10 px-1.5 py-0.5 text-[10px] font-medium text-warn">
+          <span className="shrink-0 rounded bg-warn/10 px-1.5 py-0.5 text-[10px] font-medium text-warn">
             stale · {relativeTime(lastSyncAt)}
           </span>
         ) : null}
       </div>
 
-      <div className="flex items-center gap-4">
-        <RecoveryGauge score={row.recovery_score} pending={row.score_pending} />
-        <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3">
+      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+        <div className="shrink-0">
+          <RecoveryGauge
+            score={row.recovery_score}
+            pending={row.score_pending}
+            size={80}
+          />
+        </div>
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
           <Metric label="HRV" value={fmtNum(row.hrv_ms, 0)} unit="ms" />
           <Metric label="RHR" value={fmtInt(row.resting_hr)} unit="bpm" />
           <Metric label="Sleep" value={fmtDurationHM(row.sleep_duration_sec)} />
@@ -45,13 +51,17 @@ function SourcePanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 border-t border-border pt-3">
+      <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 sm:grid-cols-4">
         <Metric label="Deep" value={fmtDurationHM(row.sleep_deep_sec)} />
         <Metric label="REM" value={fmtDurationHM(row.sleep_rem_sec)} />
         <Metric label="Light" value={fmtDurationHM(row.sleep_light_sec)} />
         <Metric
           label="Effic."
-          value={row.sleep_efficiency_pct != null ? `${fmtNum(row.sleep_efficiency_pct, 0)}%` : "—"}
+          value={
+            row.sleep_efficiency_pct != null
+              ? `${fmtNum(row.sleep_efficiency_pct, 0)}%`
+              : "—"
+          }
         />
       </div>
     </div>
@@ -81,9 +91,9 @@ export function DayCard({
     .sort((a, b) => sleepScore(b) - sleepScore(a));
 
   return (
-    <section className="fade-in rounded-xl border border-border-strong bg-panel p-5">
-      <header className="mb-4 flex items-baseline justify-between">
-        <div>
+    <section className="fade-in min-w-0 rounded-xl border border-border-strong bg-panel p-4 sm:p-5">
+      <header className="mb-4 flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="text-xs uppercase tracking-widest text-text-faint">
             {label}
           </h2>
@@ -92,7 +102,7 @@ export function DayCard({
         {showDetailLink ? (
           <Link
             href={`/day/${date}`}
-            className="cursor-pointer rounded border border-border px-3 py-1.5 text-xs text-text-dim transition-colors hover:border-border-strong hover:text-text"
+            className="shrink-0 cursor-pointer rounded border border-border px-2.5 py-1.5 text-xs text-text-dim transition-colors hover:border-border-strong hover:text-text sm:px-3"
           >
             Day detail →
           </Link>

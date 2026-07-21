@@ -49,6 +49,8 @@
 
 html {
   color-scheme: dark;
+  /* Prevent chart/flex children from forcing page-wide horizontal scroll. */
+  overflow-x: clip;
 }
 
 body {
@@ -56,6 +58,14 @@ body {
   color: var(--text);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* Charts and flex rows need this so ResponsiveContainer stays inside the viewport. */
+.chart-frame {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 /* Tabular numerals for all metric readouts. */

@@ -13,11 +13,13 @@ export function RecoveryGauge({
 }) {
   const band = readinessBand(score);
   const color = BAND_COLOR[band];
-  const stroke = 8;
+  const stroke = size < 80 ? 6 : 8;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = score == null ? 0 : Math.max(0, Math.min(100, score)) / 100;
   const dash = c * pct;
+  const valueClass =
+    size < 80 ? "text-xl" : size < 96 ? "text-2xl" : "text-2xl";
 
   return (
     <div
@@ -48,10 +50,13 @@ export function RecoveryGauge({
         />
       </svg>
       <div className="absolute flex flex-col items-center">
-        <span className="tnum font-mono text-2xl font-semibold" style={{ color }}>
+        <span
+          className={`tnum font-mono font-semibold ${valueClass}`}
+          style={{ color }}
+        >
           {score == null ? "—" : Math.round(score)}
         </span>
-        <span className="text-[10px] uppercase tracking-wide text-text-faint">
+        <span className="text-[9px] uppercase tracking-wide text-text-faint sm:text-[10px]">
           {pending ? "pending" : BAND_LABEL[band]}
         </span>
       </div>

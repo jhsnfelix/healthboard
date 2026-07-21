@@ -62,28 +62,30 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
   }, [points, metric, days]);
 
   return (
-    <section className="rounded-xl border border-border bg-panel p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <section className="min-w-0 rounded-xl border border-border bg-panel p-4 sm:p-5">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <h2 className="text-xs uppercase tracking-widest text-text-faint">
           Trends
         </h2>
-        <div className="flex items-center gap-3">
-          <div className="flex overflow-hidden rounded-md border border-border">
-            {METRICS.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => setMetric(m.key)}
-                className={`cursor-pointer px-2.5 py-1 text-xs transition-colors ${
-                  metric === m.key
-                    ? "bg-panel-2 text-text"
-                    : "text-text-dim hover:text-text"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <div className="-mx-1 max-w-full overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex w-max overflow-hidden rounded-md border border-border">
+              {METRICS.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => setMetric(m.key)}
+                  className={`cursor-pointer whitespace-nowrap px-2.5 py-1 text-xs transition-colors ${
+                    metric === m.key
+                      ? "bg-panel-2 text-text"
+                      : "text-text-dim hover:text-text"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex overflow-hidden rounded-md border border-border">
+          <div className="flex w-fit overflow-hidden rounded-md border border-border">
             {([30, 90] as const).map((d) => (
               <button
                 key={d}
@@ -102,26 +104,29 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
       </div>
 
       {rows.length === 0 ? (
-        <p className="py-16 text-center text-sm text-text-dim">
+        <p className="py-12 text-center text-sm text-text-dim sm:py-16">
           No trend data yet — sync a source to populate charts.
         </p>
       ) : (
         <>
-          <div className="h-64 w-full">
+          <div className="chart-frame h-52 w-full sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+              <LineChart
+                data={rows}
+                margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
+              >
                 <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
                 <XAxis
                   dataKey="date"
                   tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                   tickFormatter={(d: string) => d.slice(5)}
-                  minTickGap={24}
+                  minTickGap={28}
                   stroke="var(--border-strong)"
                 />
                 <YAxis
                   tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                   stroke="var(--border-strong)"
-                  width={40}
+                  width={36}
                 />
                 <Tooltip
                   contentStyle={{
@@ -132,7 +137,8 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
                   }}
                   labelStyle={{ color: "var(--text-dim)" }}
                   formatter={(value, name) => {
-                    const num = typeof value === "number" ? value : Number(value);
+                    const num =
+                      typeof value === "number" ? value : Number(value);
                     const label =
                       SOURCE_META[name as Source]?.label ?? String(name);
                     return [
@@ -160,7 +166,10 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
           </div>
           <div className="mt-3 flex flex-wrap gap-4">
             {sources.map((s) => (
-              <span key={s} className="flex items-center gap-1.5 text-xs text-text-dim">
+              <span
+                key={s}
+                className="flex items-center gap-1.5 text-xs text-text-dim"
+              >
                 <span
                   className="inline-block h-2 w-2 rounded-full"
                   style={{ background: SOURCE_META[s].accent }}
