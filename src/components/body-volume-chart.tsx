@@ -5,13 +5,13 @@ import {
   CartesianGrid,
   ComposedChart,
   Line,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { SOURCE_META } from "@/lib/normalized/types";
 import type { DerivedSeriesPoint } from "@/lib/queries/dashboard";
+import { ChartHost } from "@/components/chart-host";
 
 const WITHINGS = SOURCE_META.withings.accent;
 
@@ -63,87 +63,76 @@ export function BodyVolumeChart({
           No body-composition history yet — connect Withings and sync.
         </p>
       ) : (
-        <div className="chart-frame h-48 sm:h-56">
-          <div className="absolute inset-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart
-                data={rows}
-                margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
-              >
-                <defs>
-                  <linearGradient id="volFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="0%"
-                      stopColor="var(--border-strong)"
-                      stopOpacity={0.5}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="var(--border-strong)"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                  tickFormatter={(d: string) => d.slice(5)}
-                  minTickGap={36}
-                  stroke="var(--border-strong)"
+        <ChartHost height={192}>
+          <ComposedChart
+            data={rows}
+            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+          >
+            <defs>
+              <linearGradient id="volFill" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="var(--border-strong)"
+                  stopOpacity={0.5}
                 />
-                <YAxis
-                  yAxisId="body"
-                  domain={["auto", "auto"]}
-                  tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                  stroke="var(--border-strong)"
-                  width={32}
+                <stop
+                  offset="100%"
+                  stopColor="var(--border-strong)"
+                  stopOpacity={0}
                 />
-                <YAxis
-                  yAxisId="vol"
-                  orientation="right"
-                  hide
-                  domain={[0, "auto"]}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--panel-2)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  labelStyle={{ color: "var(--text-dim)" }}
-                  formatter={(value, name) => {
-                    const num =
-                      typeof value === "number" ? value : Number(value);
-                    if (Number.isNaN(num)) return ["—", name];
-                    if (name === "load")
-                      return [`${Math.round(num)} kJ`, "Load"];
-                    return [`${num.toFixed(1)}${unit}`, label];
-                  }}
-                />
-                <Area
-                  yAxisId="vol"
-                  type="monotone"
-                  dataKey="load"
-                  stroke="none"
-                  fill="url(#volFill)"
-                  isAnimationActive={false}
-                />
-                <Line
-                  yAxisId="body"
-                  type="monotone"
-                  dataKey="value"
-                  stroke={WITHINGS}
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              tickFormatter={(d: string) => d.slice(5)}
+              minTickGap={36}
+              stroke="var(--border-strong)"
+            />
+            <YAxis
+              yAxisId="body"
+              domain={["auto", "auto"]}
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              stroke="var(--border-strong)"
+              width={32}
+            />
+            <YAxis yAxisId="vol" orientation="right" hide domain={[0, "auto"]} />
+            <Tooltip
+              contentStyle={{
+                background: "var(--panel-2)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              labelStyle={{ color: "var(--text-dim)" }}
+              formatter={(value, name) => {
+                const num = typeof value === "number" ? value : Number(value);
+                if (Number.isNaN(num)) return ["—", name];
+                if (name === "load") return [`${Math.round(num)} kJ`, "Load"];
+                return [`${num.toFixed(1)}${unit}`, label];
+              }}
+            />
+            <Area
+              yAxisId="vol"
+              type="monotone"
+              dataKey="load"
+              stroke="none"
+              fill="url(#volFill)"
+              isAnimationActive={false}
+            />
+            <Line
+              yAxisId="body"
+              type="monotone"
+              dataKey="value"
+              stroke={WITHINGS}
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ChartHost>
       )}
     </div>
   );

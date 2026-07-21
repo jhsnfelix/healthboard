@@ -1,16 +1,9 @@
 "use client";
 import { useState } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import { SOURCE_META } from "@/lib/normalized/types";
 import type { BodyTrendPoint } from "@/lib/queries/dashboard";
+import { ChartHost } from "@/components/chart-host";
 
 type MetricKey = "weightKg" | "fatRatioPct" | "muscleMassKg" | "fatMassKg";
 
@@ -70,59 +63,54 @@ export function BodyTrendChart({ points }: { points: BodyTrendPoint[] }) {
           No {meta.label.toLowerCase()} history yet.
         </p>
       ) : (
-        <div className="chart-frame h-44 sm:h-48">
-          <div className="absolute inset-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart
-                data={rows}
-                margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
-              >
-                <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                  tickFormatter={(d: string) => d.slice(5)}
-                  minTickGap={36}
-                  stroke="var(--border-strong)"
-                />
-                <YAxis
-                  tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                  stroke="var(--border-strong)"
-                  width={32}
-                  domain={["auto", "auto"]}
-                />
-                <Tooltip
-                  contentStyle={{
-                    background: "var(--panel-2)",
-                    border: "1px solid var(--border-strong)",
-                    borderRadius: 8,
-                    fontSize: 12,
-                  }}
-                  labelStyle={{ color: "var(--text-dim)" }}
-                  formatter={(value) => {
-                    const num =
-                      typeof value === "number" ? value : Number(value);
-                    return [
-                      Number.isNaN(num)
-                        ? "—"
-                        : `${num.toFixed(meta.digits)}${meta.unit}`,
-                      meta.label,
-                    ];
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="value"
-                  stroke={ACCENT}
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        <ChartHost height={176}>
+          <LineChart
+            data={rows}
+            margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+          >
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              tickFormatter={(d: string) => d.slice(5)}
+              minTickGap={36}
+              stroke="var(--border-strong)"
+            />
+            <YAxis
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              stroke="var(--border-strong)"
+              width={32}
+              domain={["auto", "auto"]}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "var(--panel-2)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              labelStyle={{ color: "var(--text-dim)" }}
+              formatter={(value) => {
+                const num = typeof value === "number" ? value : Number(value);
+                return [
+                  Number.isNaN(num)
+                    ? "—"
+                    : `${num.toFixed(meta.digits)}${meta.unit}`,
+                  meta.label,
+                ];
+              }}
+            />
+            <Line
+              type="monotone"
+              dataKey="value"
+              stroke={ACCENT}
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ChartHost>
       )}
     </div>
   );
