@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fira_Code, Fira_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
@@ -21,15 +21,22 @@ export const metadata: Metadata = {
     "Recovery, sleep, and training from every device — one unified view.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#07090c",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="en"
-      className={`${firaSans.variable} ${firaCode.variable} h-full`}
+      className={`${firaSans.variable} ${firaCode.variable} h-full overflow-x-clip`}
     >
-      <body className="min-h-full">
+      <body className="min-h-full overflow-x-clip">
         <Providers>{children}</Providers>
       </body>
     </html>

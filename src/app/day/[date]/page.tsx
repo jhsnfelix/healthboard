@@ -37,7 +37,7 @@ export default async function DayDetailPage({
   return (
     <div className="min-h-screen">
       <TopBar email={user.email} />
-      <main className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-5xl space-y-5 px-3 py-4 sm:px-6 sm:py-6">
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 text-sm text-text-dim transition-colors hover:text-text"

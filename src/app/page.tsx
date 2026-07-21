@@ -88,7 +88,7 @@ export default async function DashboardPage() {
   return (
     <div className="min-h-screen">
       <TopBar email={user.email} />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
         <DailyBriefing briefing={briefing} series={derivedSeries} />
 
         <div className="flex items-center gap-3 pt-1">

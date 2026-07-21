@@ -31,7 +31,8 @@ function statusText(conn: ConnectionView | undefined, h: Health): string {
     return conn?.status === "expired"
       ? "Token expired — reconnect"
       : "Last sync failed — retry";
-  if (h === "warn") return `Stale · last sync ${relativeTime(conn?.lastSyncAt ?? null)}`;
+  if (h === "warn")
+    return `Stale · last sync ${relativeTime(conn?.lastSyncAt ?? null)}`;
   return `Connected · synced ${relativeTime(conn?.lastSyncAt ?? null)}`;
 }
 
@@ -57,7 +58,7 @@ export function ConnectionPanel({
   }
 
   return (
-    <section className="rounded-xl border border-border bg-panel p-5">
+    <section className="min-w-0 rounded-xl border border-border bg-panel p-4 sm:p-5">
       <h2 className="mb-4 text-xs uppercase tracking-widest text-text-faint">
         Connections
       </h2>
@@ -71,11 +72,11 @@ export function ConnectionPanel({
           return (
             <div
               key={source}
-              className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+              className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <span
-                  className="flex h-8 w-8 items-center justify-center rounded-md font-mono text-xs font-bold"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold"
                   style={{
                     color: meta.accent,
                     background: `${meta.accent}18`,
@@ -84,20 +85,22 @@ export function ConnectionPanel({
                 >
                   {meta.short}
                 </span>
-                <div className="flex flex-col">
+                <div className="flex min-w-0 flex-col">
                   <span className="text-sm font-medium text-text">
                     {meta.label}
                   </span>
-                  <span className="flex items-center gap-1.5 text-xs text-text-dim">
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-text-dim">
                     <StatusIcon h={h} />
-                    {isConfigured
-                      ? statusText(conn, h)
-                      : "Provider not configured"}
+                    <span className="min-w-0 break-words">
+                      {isConfigured
+                        ? statusText(conn, h)
+                        : "Provider not configured"}
+                    </span>
                   </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
                 {connected ? (
                   <button
                     onClick={() => disconnect(source)}

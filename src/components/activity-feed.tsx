@@ -19,7 +19,7 @@ function ActivityLine({ a }: { a: ActivityRow }) {
     .slice(0, 10);
 
   return (
-    <div className="flex items-center gap-4 py-3">
+    <div className="flex min-w-0 items-start gap-3 py-3 sm:items-center sm:gap-4">
       <div className="hidden w-24 shrink-0 flex-col sm:flex">
         <span className="tnum font-mono text-xs text-text-dim">{dateStr}</span>
         <span className="tnum font-mono text-[11px] text-text-faint">
@@ -28,7 +28,7 @@ function ActivityLine({ a }: { a: ActivityRow }) {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="truncate text-sm font-medium capitalize text-text">
             {a.sport_type?.replace(/_/g, " ") ?? "workout"}
           </span>
@@ -42,7 +42,8 @@ function ActivityLine({ a }: { a: ActivityRow }) {
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-text-dim">
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-dim sm:gap-x-4">
+          <span className="tnum sm:hidden">{dateStr}</span>
           <span className="tnum">{fmtDurationHM(a.duration_sec)}</span>
           {a.distance_m != null ? (
             <span className="tnum">{fmtDistanceKm(a.distance_m)}</span>
@@ -70,7 +71,7 @@ export function ActivityFeed({
   title?: string;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-panel p-5">
+    <section className="min-w-0 rounded-xl border border-border bg-panel p-4 sm:p-5">
       <div className="mb-2 flex items-center gap-2">
         <ActivityIcon size={14} className="text-text-faint" />
         <h2 className="text-xs uppercase tracking-widest text-text-faint">

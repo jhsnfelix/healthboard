@@ -49,8 +49,8 @@ export function BodyCard({
   const { latest, previous } = snapshot;
 
   return (
-    <section className="fade-in rounded-xl border border-border-strong bg-panel p-5">
-      <header className="mb-4 flex items-center justify-between">
+    <section className="fade-in min-w-0 rounded-xl border border-border-strong bg-panel p-4 sm:p-5">
+      <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Scale size={16} className="text-text-faint" />
           <h2 className="text-xs uppercase tracking-widest text-text-faint">
@@ -73,14 +73,14 @@ export function BodyCard({
           composition.
         </p>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
           <div className="space-y-4">
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-panel-2 p-4">
               <span className="text-[11px] uppercase tracking-wide text-text-faint">
                 Weight
               </span>
               <div className="flex items-baseline gap-2">
-                <span className="tnum font-mono text-4xl font-semibold leading-none text-text">
+                <span className="tnum font-mono text-3xl font-semibold leading-none text-text sm:text-4xl">
                   {kg(latest.weight_kg)}
                   <span className="ml-1 text-base font-normal text-text-dim">
                     kg
@@ -93,14 +93,24 @@ export function BodyCard({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-border bg-panel-2 p-4">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-border bg-panel-2 p-3 sm:gap-x-4 sm:p-4">
               <Metric
                 label="Body fat"
-                value={latest.fat_ratio_pct != null ? kg(latest.fat_ratio_pct) : "—"}
+                value={
+                  latest.fat_ratio_pct != null ? kg(latest.fat_ratio_pct) : "—"
+                }
                 unit="%"
               />
-              <Metric label="Fat mass" value={kg(latest.fat_mass_kg)} unit="kg" />
-              <Metric label="Muscle" value={kg(latest.muscle_mass_kg)} unit="kg" />
+              <Metric
+                label="Fat mass"
+                value={kg(latest.fat_mass_kg)}
+                unit="kg"
+              />
+              <Metric
+                label="Muscle"
+                value={kg(latest.muscle_mass_kg)}
+                unit="kg"
+              />
               <Metric
                 label="Lean mass"
                 value={kg(latest.fat_free_mass_kg)}
@@ -114,13 +124,15 @@ export function BodyCard({
               />
               <Metric
                 label="BMR"
-                value={latest.bmr_kcal != null ? fmtNum(latest.bmr_kcal, 0) : "—"}
+                value={
+                  latest.bmr_kcal != null ? fmtNum(latest.bmr_kcal, 0) : "—"
+                }
                 unit="kcal"
               />
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-panel-2 p-4">
+          <div className="min-w-0 rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
             <BodyTrendChart points={trend} />
           </div>
         </div>

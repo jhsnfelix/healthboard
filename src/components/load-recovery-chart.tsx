@@ -36,7 +36,7 @@ export function LoadRecoveryChart({
 
   if (!hasLoad && !hasRecovery) {
     return (
-      <p className="py-16 text-center text-sm text-text-dim">
+      <p className="py-12 text-center text-sm text-text-dim sm:py-16">
         Connect Strava and WHOOP, then sync — this chart overlays training load
         with recovery.
       </p>
@@ -44,79 +44,85 @@ export function LoadRecoveryChart({
   }
 
   return (
-    <div className="h-64 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-          <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-          <XAxis
-            dataKey="date"
-            tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-            tickFormatter={(d: string) => d.slice(5)}
-            minTickGap={24}
-            stroke="var(--border-strong)"
-          />
-          <YAxis
-            yAxisId="load"
-            tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-            stroke="var(--border-strong)"
-            width={44}
-          />
-          <YAxis
-            yAxisId="recovery"
-            orientation="right"
-            domain={[0, 100]}
-            tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-            stroke="var(--border-strong)"
-            width={32}
-          />
-          <Tooltip
-            contentStyle={{
-              background: "var(--panel-2)",
-              border: "1px solid var(--border-strong)",
-              borderRadius: 8,
-              fontSize: 12,
-            }}
-            labelStyle={{ color: "var(--text-dim)" }}
-            formatter={(value, name) => {
-              const num = typeof value === "number" ? value : Number(value);
-              if (Number.isNaN(num)) return ["—", name];
-              if (name === "load") return [`${Math.round(num)} kJ`, "Load"];
-              if (name === "recovery") return [`${Math.round(num)}%`, "Recovery"];
-              if (name === "hrv") return [`${Math.round(num)} ms`, "HRV"];
-              return [num, name];
-            }}
-          />
-          <Bar
-            yAxisId="load"
-            dataKey="load"
-            fill={LOAD_COLOR}
-            radius={[2, 2, 0, 0]}
-            isAnimationActive={false}
-          />
-          <Line
-            yAxisId="recovery"
-            type="monotone"
-            dataKey="recovery"
-            stroke={RECOVERY_COLOR}
-            strokeWidth={2}
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-          <Line
-            yAxisId="recovery"
-            type="monotone"
-            dataKey="hrv"
-            stroke={HRV_COLOR}
-            strokeWidth={1.5}
-            strokeDasharray="4 3"
-            dot={false}
-            connectNulls
-            isAnimationActive={false}
-          />
-        </ComposedChart>
-      </ResponsiveContainer>
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-text-dim">
+    <div className="chart-frame">
+      <div className="h-52 w-full sm:h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart
+            data={rows}
+            margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
+          >
+            <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+            <XAxis
+              dataKey="date"
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              tickFormatter={(d: string) => d.slice(5)}
+              minTickGap={28}
+              stroke="var(--border-strong)"
+            />
+            <YAxis
+              yAxisId="load"
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              stroke="var(--border-strong)"
+              width={36}
+            />
+            <YAxis
+              yAxisId="recovery"
+              orientation="right"
+              domain={[0, 100]}
+              tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+              stroke="var(--border-strong)"
+              width={28}
+            />
+            <Tooltip
+              contentStyle={{
+                background: "var(--panel-2)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 8,
+                fontSize: 12,
+              }}
+              labelStyle={{ color: "var(--text-dim)" }}
+              formatter={(value, name) => {
+                const num = typeof value === "number" ? value : Number(value);
+                if (Number.isNaN(num)) return ["—", name];
+                if (name === "load") return [`${Math.round(num)} kJ`, "Load"];
+                if (name === "recovery")
+                  return [`${Math.round(num)}%`, "Recovery"];
+                if (name === "hrv") return [`${Math.round(num)} ms`, "HRV"];
+                return [num, name];
+              }}
+            />
+            <Bar
+              yAxisId="load"
+              dataKey="load"
+              fill={LOAD_COLOR}
+              radius={[2, 2, 0, 0]}
+              isAnimationActive={false}
+            />
+            <Line
+              yAxisId="recovery"
+              type="monotone"
+              dataKey="recovery"
+              stroke={RECOVERY_COLOR}
+              strokeWidth={2}
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+            <Line
+              yAxisId="recovery"
+              type="monotone"
+              dataKey="hrv"
+              stroke={HRV_COLOR}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              dot={false}
+              connectNulls
+              isAnimationActive={false}
+            />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-text-dim">
         <Legend color={LOAD_COLOR} label="Training load (Strava)" square />
         <Legend color="var(--good)" label="Recovery (WHOOP)" />
         <Legend color="var(--accent)" label="HRV" dashed />
