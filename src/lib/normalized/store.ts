@@ -3,12 +3,14 @@ import { getAdminDb } from "@/lib/db/server";
 import type { Db } from "@/lib/db/server";
 import type {
   Activity,
+  BodyMeasurement,
   DailySummary,
   Datatype,
   Source,
 } from "@/lib/normalized/types";
 import type {
   ActivityRow,
+  BodyMeasurementRow,
   DailySummaryRow,
   SyncRunStatus,
 } from "@/lib/db/types";
@@ -64,15 +66,92 @@ function activityToRow(userId: string, a: Activity): Partial<ActivityRow> {
 }
 
 /**
+ * Collapse daily summaries that share a conflict key (source, date) down to a
+ * single row. Providers like WHOOP key on "physiological cycles", and more than
+ * one cycle can land on the same local calendar date — sending both to a single
+ * Postgres upsert triggers "ON CONFLICT DO UPDATE command cannot affect row a
+ * second time". We keep the richest record: a scored day beats a pending one,
+ * then more populated metric fields win, then the later entry as a tie-break.
+ */
+function dedupeDailyByKey(rows: DailySummary[]): DailySummary[] {
+  const completeness = (d: DailySummary): number => {
+    let n = 0;
+    for (const v of [
+      d.recoveryScore,
+      d.hrvMs,
+      d.restingHr,
+      d.sleepDurationSec,
+      d.sleepEfficiencyPct,
+      d.strain,
+      d.respiratoryRate,
+      d.spo2,
+      d.skinTempC,
+    ]) {
+      if (v != null) n += 1;
+    }
+    return (d.scorePending ? 0 : 1000) + n;
+  };
+
+  const best = new Map<string, DailySummary>();
+  for (const r of rows) {
+    const key = `${r.source}|${r.date}`;
+    const prev = best.get(key);
+    if (!prev || completeness(r) >= completeness(prev)) best.set(key, r);
+  }
+  return [...best.values()];
+}
+
+/** Keep the last row per conflict key (source, source_id). */
+function dedupeBySourceId(rows: Activity[]): Activity[] {
+  const best = new Map<string, Activity>();
+  for (const r of rows) best.set(`${r.source}|${r.sourceId}`, r);
+  return [...best.values()];
+}
+
+/** Keep the last row per conflict key (source, source_id). */
+function dedupeBodyBySourceId(rows: BodyMeasurement[]): BodyMeasurement[] {
+  const best = new Map<string, BodyMeasurement>();
+  for (const r of rows) best.set(`${r.source}|${r.sourceId}`, r);
+  return [...best.values()];
+}
+
+function bodyToRow(
+  userId: string,
+  b: BodyMeasurement,
+): Partial<BodyMeasurementRow> {
+  return {
+    user_id: userId,
+    source: b.source,
+    source_id: b.sourceId,
+    measured_at: b.measuredAt,
+    weight_kg: b.weightKg,
+    fat_mass_kg: b.fatMassKg,
+    fat_free_mass_kg: b.fatFreeMassKg,
+    fat_ratio_pct: b.fatRatioPct,
+    muscle_mass_kg: b.muscleMassKg,
+    bone_mass_kg: b.boneMassKg,
+    hydration_kg: b.hydrationKg,
+    visceral_fat: b.visceralFat,
+    bmr_kcal: b.bmrKcal,
+    metabolic_age: b.metabolicAge,
+    height_m: b.heightM,
+    pulse_bpm: b.pulseBpm,
+    tz_offset_minutes: b.tzOffsetMinutes,
+    raw_payload: b.rawPayload,
+  };
+}
+
+/**
  * Idempotent upsert of daily summaries on (user_id, source, summary_date).
  * Re-running with the same data is a no-op in row count; changed scores (e.g.
  * a WHOOP PENDING_SCORE that later resolves) update in place.
  */
 export async function upsertDailySummaries(
   userId: string,
-  rows: DailySummary[],
+  inputRows: DailySummary[],
   db: Db = getAdminDb(),
 ): Promise<UpsertCount> {
+  const rows = dedupeDailyByKey(inputRows);
   if (rows.length === 0) return { inserted: 0, updated: 0 };
 
   const bySource = groupBy(rows, (r) => r.source);
@@ -103,9 +182,10 @@ export async function upsertDailySummaries(
 /** Idempotent upsert of activities on (user_id, source, source_id). */
 export async function upsertActivities(
   userId: string,
-  rows: Activity[],
+  inputRows: Activity[],
   db: Db = getAdminDb(),
 ): Promise<UpsertCount> {
+  const rows = dedupeBySourceId(inputRows);
   if (rows.length === 0) return { inserted: 0, updated: 0 };
 
   const bySource = groupBy(rows, (r) => r.source);
@@ -129,6 +209,40 @@ export async function upsertActivities(
       { onConflict: "user_id,source,source_id" },
     );
   if (error) throw new Error(`upsertActivities: ${error.message}`);
+
+  return { inserted: rows.length - existing, updated: existing };
+}
+
+/** Idempotent upsert of body measurements on (user_id, source, source_id). */
+export async function upsertBodyMeasurements(
+  userId: string,
+  inputRows: BodyMeasurement[],
+  db: Db = getAdminDb(),
+): Promise<UpsertCount> {
+  const rows = dedupeBodyBySourceId(inputRows);
+  if (rows.length === 0) return { inserted: 0, updated: 0 };
+
+  const bySource = groupBy(rows, (r) => r.source);
+  let existing = 0;
+  for (const [source, group] of bySource) {
+    const ids = group.map((g) => g.sourceId);
+    const { data, error } = await db
+      .from("body_measurement")
+      .select("source_id")
+      .eq("user_id", userId)
+      .eq("source", source)
+      .in("source_id", ids);
+    if (error) throw new Error(`upsertBodyMeasurements(select): ${error.message}`);
+    existing += data?.length ?? 0;
+  }
+
+  const { error } = await db
+    .from("body_measurement")
+    .upsert(
+      rows.map((r) => bodyToRow(userId, r)),
+      { onConflict: "user_id,source,source_id" },
+    );
+  if (error) throw new Error(`upsertBodyMeasurements: ${error.message}`);
 
   return { inserted: rows.length - existing, updated: existing };
 }

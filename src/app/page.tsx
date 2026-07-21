@@ -3,7 +3,11 @@ import { isSupabaseConfigured, requireUser } from "@/lib/auth";
 import { configuredAdapters } from "@/lib/providers/registry";
 import { type Source } from "@/lib/normalized/types";
 import {
+  getBodySnapshot,
+  getBodyTrendSeries,
   getConnections,
+  getDerivedBriefing,
+  getDerivedSeries,
   getLatestSummaryDate,
   getRecentActivities,
   getRecentDays,
@@ -11,7 +15,10 @@ import {
   getTrendSeries,
 } from "@/lib/queries/dashboard";
 import { TopBar } from "@/components/top-bar";
+import { DailyBriefing } from "@/components/daily-briefing";
+import { AutoSync } from "@/components/auto-sync";
 import { DayCard } from "@/components/day-card";
+import { BodyCard } from "@/components/body-card";
 import { ConnectionPanel } from "@/components/connection-panel";
 import { ActivityFeed } from "@/components/activity-feed";
 import { TrendCharts } from "@/components/trend-charts";
@@ -46,14 +53,27 @@ export default async function DashboardPage() {
 
   const user = await requireUser();
 
-  const [connections, latestDate, trends, activities, recentDays] =
-    await Promise.all([
-      getConnections(),
-      getLatestSummaryDate(),
-      getTrendSeries(90),
-      getRecentActivities(40),
-      getRecentDays(30),
-    ]);
+  const [
+    connections,
+    latestDate,
+    trends,
+    activities,
+    recentDays,
+    bodySnapshot,
+    bodyTrend,
+    briefing,
+    derivedSeries,
+  ] = await Promise.all([
+    getConnections(),
+    getLatestSummaryDate(),
+    getTrendSeries(90),
+    getRecentActivities(40),
+    getRecentDays(30),
+    getBodySnapshot(),
+    getBodyTrendSeries(180),
+    getDerivedBriefing(),
+    getDerivedSeries(90),
+  ]);
 
   const summaries = latestDate ? await getSummariesForDate(latestDate) : [];
   const configured = configuredAdapters().map((a) => a.source);
@@ -61,16 +81,32 @@ export default async function DashboardPage() {
   for (const c of connections) lastSyncBySource[c.source] = c.lastSyncAt;
 
   const today = latestDate ?? new Date().toISOString().slice(0, 10);
+  const showBody =
+    bodySnapshot.latest != null || configured.includes("withings");
+  const hasConnection = connections.some((c) => c.status !== "disconnected");
 
   return (
     <div className="min-h-screen">
       <TopBar email={user.email} />
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        <DailyBriefing briefing={briefing} series={derivedSeries} />
+
+        <div className="flex items-center gap-3 pt-1">
+          <span className="text-xs uppercase tracking-widest text-text-faint">
+            Details
+          </span>
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
         <DayCard
           date={today}
           summaries={summaries}
           lastSyncBySource={lastSyncBySource}
         />
+
+        {showBody ? (
+          <BodyCard snapshot={bodySnapshot} trend={bodyTrend} />
+        ) : null}
 
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="space-y-5 lg:col-span-2">
@@ -86,6 +122,7 @@ export default async function DashboardPage() {
           </div>
         </div>
       </main>
+      <AutoSync enabled={hasConnection} />
     </div>
   );
 }

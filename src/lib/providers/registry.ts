@@ -3,6 +3,7 @@ import type { ProviderAdapter } from "./types";
 import { whoopAdapter } from "./whoop/adapter";
 import { ouraAdapter } from "./oura/adapter";
 import { stravaAdapter } from "./strava/adapter";
+import { withingsAdapter } from "./withings/adapter";
 
 /**
  * The single place that knows the concrete set of adapters. The sync engine
@@ -13,6 +14,7 @@ const adapters: Record<Source, ProviderAdapter> = {
   whoop: whoopAdapter,
   oura: ouraAdapter,
   strava: stravaAdapter,
+  withings: withingsAdapter,
 };
 
 export function getAdapter(source: Source): ProviderAdapter {

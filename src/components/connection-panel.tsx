@@ -30,7 +30,7 @@ function statusText(conn: ConnectionView | undefined, h: Health): string {
   if (h === "bad")
     return conn?.status === "expired"
       ? "Token expired — reconnect"
-      : "Auth error — reconnect";
+      : "Last sync failed — retry";
   if (h === "warn") return `Stale · last sync ${relativeTime(conn?.lastSyncAt ?? null)}`;
   return `Connected · synced ${relativeTime(conn?.lastSyncAt ?? null)}`;
 }
