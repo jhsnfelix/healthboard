@@ -65,8 +65,9 @@ body {
 }
 
 /*
- * Recharts ResponsiveContainer often measures wider than its parent on mobile.
- * Absolute fill + max-width on the SVG keeps charts inside the card.
+ * Chart host: fixed height + overflow clip. Components place an inner
+ * `absolute inset-0` wrapper around ResponsiveContainer so Recharts can
+ * measure real pixel bounds without expanding the page width.
  */
 .chart-frame {
   position: relative;
@@ -74,13 +75,6 @@ body {
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-}
-
-.chart-frame > .recharts-responsive-container {
-  position: absolute !important;
-  inset: 0;
-  width: 100% !important;
-  height: 100% !important;
 }
 
 .recharts-wrapper,
