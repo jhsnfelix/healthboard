@@ -86,9 +86,9 @@ export default async function DashboardPage() {
   const hasConnection = connections.some((c) => c.status !== "disconnected");
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden">
       <TopBar email={user.email} />
-      <main className="mx-auto max-w-7xl space-y-5 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
+      <main className="mx-auto w-full max-w-7xl space-y-5 overflow-x-hidden px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
         <DailyBriefing briefing={briefing} series={derivedSeries} />
 
         <div className="flex items-center gap-3 pt-1">
@@ -108,12 +108,12 @@ export default async function DashboardPage() {
           <BodyCard snapshot={bodySnapshot} trend={bodyTrend} />
         ) : null}
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="space-y-5 lg:col-span-2">
+        <div className="grid min-w-0 gap-5 lg:grid-cols-3">
+          <div className="min-w-0 space-y-5 lg:col-span-2">
             <TrendCharts points={trends} />
             <ActivityFeed activities={activities} />
           </div>
-          <div className="space-y-5">
+          <div className="min-w-0 space-y-5">
             <ConnectionPanel
               connections={connections}
               configured={configured}

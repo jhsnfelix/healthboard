@@ -158,7 +158,7 @@ export function DailyBriefing({
   const insights = briefing.insights ?? [];
 
   return (
-    <section className="fade-in min-w-0 space-y-4 rounded-xl border border-border-strong bg-panel p-4 sm:space-y-5 sm:p-6">
+    <section className="fade-in min-w-0 max-w-full overflow-hidden space-y-4 rounded-xl border border-border-strong bg-panel p-4 sm:space-y-5 sm:p-6">
       <header className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
         <div className="shrink-0 sm:hidden">
           <RecoveryGauge score={briefing.readiness} size={72} />

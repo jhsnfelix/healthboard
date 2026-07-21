@@ -36,23 +36,23 @@ export function BodyVolumeChart({
   const label = metric === "weight" ? "Weight (smoothed)" : "Body fat (smoothed)";
 
   return (
-    <div className="min-w-0">
-      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-        <span className="text-xs uppercase tracking-widest text-text-faint">
-          Body vs. training volume
+    <div className="min-w-0 max-w-full">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <span className="min-w-0 text-xs uppercase tracking-widest text-text-faint">
+          Body vs. volume
         </span>
-        <div className="flex w-fit overflow-hidden rounded-md border border-border">
+        <div className="flex shrink-0 overflow-hidden rounded-md border border-border">
           {(["weight", "fat"] as const).map((m) => (
             <button
               key={m}
               onClick={() => setMetric(m)}
-              className={`cursor-pointer px-2.5 py-1 text-xs transition-colors ${
+              className={`cursor-pointer px-2 py-1 text-xs transition-colors sm:px-2.5 ${
                 metric === m
                   ? "bg-panel-2 text-text"
                   : "text-text-dim hover:text-text"
               }`}
             >
-              {m === "weight" ? "Weight" : "Body fat"}
+              {m === "weight" ? "Weight" : "Fat"}
             </button>
           ))}
         </div>
@@ -63,7 +63,7 @@ export function BodyVolumeChart({
           No body-composition history yet — connect Withings and sync.
         </p>
       ) : (
-        <div className="chart-frame h-48 w-full sm:h-56">
+        <div className="chart-frame h-48 sm:h-56">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={rows}
@@ -88,7 +88,7 @@ export function BodyVolumeChart({
                 dataKey="date"
                 tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                 tickFormatter={(d: string) => d.slice(5)}
-                minTickGap={28}
+                minTickGap={36}
                 stroke="var(--border-strong)"
               />
               <YAxis
@@ -96,7 +96,7 @@ export function BodyVolumeChart({
                 domain={["auto", "auto"]}
                 tick={{ fill: "var(--text-faint)", fontSize: 10 }}
                 stroke="var(--border-strong)"
-                width={36}
+                width={32}
               />
               <YAxis
                 yAxisId="vol"

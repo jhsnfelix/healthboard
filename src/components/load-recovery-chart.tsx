@@ -11,7 +11,7 @@ import {
 } from "recharts";
 import type { DerivedSeriesPoint } from "@/lib/queries/dashboard";
 
-const LOAD_COLOR = "#334155"; // muted slate bars behind the line
+const LOAD_COLOR = "#334155";
 const RECOVERY_COLOR = "var(--good)";
 const HRV_COLOR = "var(--accent)";
 
@@ -44,8 +44,8 @@ export function LoadRecoveryChart({
   }
 
   return (
-    <div className="chart-frame">
-      <div className="h-52 w-full sm:h-64">
+    <div className="min-w-0 max-w-full">
+      <div className="chart-frame h-52 sm:h-64">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={rows}
@@ -56,14 +56,14 @@ export function LoadRecoveryChart({
               dataKey="date"
               tick={{ fill: "var(--text-faint)", fontSize: 10 }}
               tickFormatter={(d: string) => d.slice(5)}
-              minTickGap={28}
+              minTickGap={36}
               stroke="var(--border-strong)"
             />
             <YAxis
               yAxisId="load"
               tick={{ fill: "var(--text-faint)", fontSize: 10 }}
               stroke="var(--border-strong)"
-              width={36}
+              width={32}
             />
             <YAxis
               yAxisId="recovery"
@@ -123,8 +123,8 @@ export function LoadRecoveryChart({
         </ResponsiveContainer>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-text-dim">
-        <Legend color={LOAD_COLOR} label="Training load (Strava)" square />
-        <Legend color="var(--good)" label="Recovery (WHOOP)" />
+        <Legend color={LOAD_COLOR} label="Training load" square />
+        <Legend color="var(--good)" label="Recovery" />
         <Legend color="var(--accent)" label="HRV" dashed />
       </div>
     </div>
