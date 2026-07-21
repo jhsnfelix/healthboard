@@ -1,23 +1,45 @@
 "use client";
 import { useState } from "react";
-import { Activity, Mail } from "lucide-react";
+import { Activity, Lock, Mail } from "lucide-react";
 import { getBrowserDb } from "@/lib/db/browser";
 import { clientEnv } from "@/lib/env";
+
+type Method = "password" | "magic";
 
 export default function LoginPage() {
   const configured = Boolean(
     clientEnv.NEXT_PUBLIC_SUPABASE_URL &&
       clientEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY,
   );
+  const [method, setMethod] = useState<Method>("password");
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
-    "idle",
-  );
+  const [password, setPassword] = useState("");
+  const [status, setStatus] = useState<
+    "idle" | "working" | "sent" | "error"
+  >("idle");
   const [error, setError] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
+  async function signInWithPassword(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("sending");
+    setStatus("working");
+    setError(null);
+    try {
+      const { error } = await getBrowserDb().auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+      // Full navigation so the SSR layer picks up the freshly-set auth cookie.
+      window.location.assign("/");
+    } catch (err) {
+      setStatus("error");
+      setError(err instanceof Error ? err.message : "Sign-in failed");
+    }
+  }
+
+  async function sendMagicLink(e: React.FormEvent) {
+    e.preventDefault();
+    setStatus("working");
     setError(null);
     try {
       const { error } = await getBrowserDb().auth.signInWithOtp({
@@ -32,6 +54,12 @@ export default function LoginPage() {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Failed to send link");
     }
+  }
+
+  function switchMethod(next: Method) {
+    setMethod(next);
+    setStatus("idle");
+    setError(null);
   }
 
   return (
@@ -62,42 +90,104 @@ export default function LoginPage() {
             <span className="font-medium">{email}</span>.
           </div>
         ) : (
-          <form
-            onSubmit={submit}
-            className="rounded-xl border border-border bg-panel p-5"
-          >
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-xs uppercase tracking-wide text-text-faint"
-            >
-              Email
-            </label>
-            <div className="relative">
-              <Mail
-                size={16}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-faint"
-              />
-              <input
-                id="email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full rounded-md border border-border bg-panel-2 py-2 pl-9 pr-3 text-sm text-text outline-none transition-colors focus:border-accent"
-              />
+          <div className="rounded-xl border border-border bg-panel p-5">
+            <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-border bg-panel-2 p-1">
+              <button
+                type="button"
+                onClick={() => switchMethod("password")}
+                className={`cursor-pointer rounded-md py-1.5 text-xs font-medium transition-colors ${
+                  method === "password"
+                    ? "bg-accent text-bg"
+                    : "text-text-dim hover:text-text"
+                }`}
+              >
+                Password
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMethod("magic")}
+                className={`cursor-pointer rounded-md py-1.5 text-xs font-medium transition-colors ${
+                  method === "magic"
+                    ? "bg-accent text-bg"
+                    : "text-text-dim hover:text-text"
+                }`}
+              >
+                Magic link
+              </button>
             </div>
-            {error ? (
-              <p className="mt-2 text-xs text-bad">{error}</p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={status === "sending"}
-              className="mt-4 w-full cursor-pointer rounded-md bg-accent py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-60"
+
+            <form
+              onSubmit={
+                method === "password" ? signInWithPassword : sendMagicLink
+              }
             >
-              {status === "sending" ? "Sending…" : "Send magic link"}
-            </button>
-          </form>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-xs uppercase tracking-wide text-text-faint"
+              >
+                Email
+              </label>
+              <div className="relative">
+                <Mail
+                  size={16}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-faint"
+                />
+                <input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-md border border-border bg-panel-2 py-2 pl-9 pr-3 text-sm text-text outline-none transition-colors focus:border-accent"
+                />
+              </div>
+
+              {method === "password" ? (
+                <>
+                  <label
+                    htmlFor="password"
+                    className="mb-1.5 mt-4 block text-xs uppercase tracking-wide text-text-faint"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      size={16}
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-faint"
+                    />
+                    <input
+                      id="password"
+                      type="password"
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-md border border-border bg-panel-2 py-2 pl-9 pr-3 text-sm text-text outline-none transition-colors focus:border-accent"
+                    />
+                  </div>
+                </>
+              ) : null}
+
+              {error ? <p className="mt-2 text-xs text-bad">{error}</p> : null}
+
+              <button
+                type="submit"
+                disabled={status === "working"}
+                className="mt-4 w-full cursor-pointer rounded-md bg-accent py-2 text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                {status === "working"
+                  ? method === "password"
+                    ? "Signing in…"
+                    : "Sending…"
+                  : method === "password"
+                    ? "Sign in"
+                    : "Send magic link"}
+              </button>
+            </form>
+          </div>
         )}
       </div>
     </main>

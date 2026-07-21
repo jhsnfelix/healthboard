@@ -12,7 +12,7 @@
  * fabricated or interpolated.
  */
 
-export const SOURCES = ["whoop", "oura", "strava"] as const;
+export const SOURCES = ["whoop", "oura", "strava", "withings"] as const;
 export type Source = (typeof SOURCES)[number];
 
 export function isSource(value: string): value is Source {
@@ -27,6 +27,7 @@ export const SOURCE_META: Record<
   whoop: { label: "WHOOP", accent: "#E5322D", short: "WH" },
   oura: { label: "Oura", accent: "#7C8AA0", short: "OU" },
   strava: { label: "Strava", accent: "#FC4C02", short: "ST" },
+  withings: { label: "Withings", accent: "#00C2C7", short: "WI" },
 };
 
 export type ReadinessBand = "green" | "amber" | "red" | "unknown";
@@ -104,6 +105,41 @@ export interface Activity {
   rawPayload: unknown;
 }
 
+/**
+ * One body-composition snapshot from a smart scale / measurement device
+ * (Withings). Distinct from DailySummary because it is event-timed (a weigh-in),
+ * not a per-calendar-day rollup, and carries body metrics the daily model omits.
+ * All masses are kilograms; ratios are percentages; any metric a device didn't
+ * report is `null` — never derived or interpolated.
+ */
+export interface BodyMeasurement {
+  source: Source;
+  /** Provider-native measure-group id, unique within that source. */
+  sourceId: string;
+  /** Instant the measurement was taken, ISO 8601 UTC. */
+  measuredAt: string;
+  weightKg: number | null;
+  /** Fat mass in kg. */
+  fatMassKg: number | null;
+  /** Fat-free (lean) mass in kg. */
+  fatFreeMassKg: number | null;
+  /** Body-fat percentage (0-100). */
+  fatRatioPct: number | null;
+  muscleMassKg: number | null;
+  boneMassKg: number | null;
+  hydrationKg: number | null;
+  /** Visceral fat index (unitless, device-specific scale). */
+  visceralFat: number | null;
+  /** Basal metabolic rate in kcal/day. */
+  bmrKcal: number | null;
+  /** Metabolic age in years. */
+  metabolicAge: number | null;
+  heightM: number | null;
+  pulseBpm: number | null;
+  tzOffsetMinutes: number | null;
+  rawPayload: unknown;
+}
+
 /** Datatypes a provider can sync; watermarks are tracked per (source, datatype). */
-export const DATATYPES = ["daily", "activity"] as const;
+export const DATATYPES = ["daily", "activity", "body"] as const;
 export type Datatype = (typeof DATATYPES)[number];

@@ -92,6 +92,72 @@ export type ActivityRow = {
   updated_at: string;
 }
 
+export type BodyMeasurementRow = {
+  id: string;
+  user_id: string;
+  source: string;
+  source_id: string;
+  measured_at: string;
+  weight_kg: number | null;
+  fat_mass_kg: number | null;
+  fat_free_mass_kg: number | null;
+  fat_ratio_pct: number | null;
+  muscle_mass_kg: number | null;
+  bone_mass_kg: number | null;
+  hydration_kg: number | null;
+  visceral_fat: number | null;
+  bmr_kcal: number | null;
+  metabolic_age: number | null;
+  height_m: number | null;
+  pulse_bpm: number | null;
+  tz_offset_minutes: number | null;
+  raw_payload: unknown;
+  created_at: string;
+  updated_at: string;
+}
+
+export type DerivedFlag = {
+  type: string;
+  severity: "info" | "warn" | "alert";
+  message: string;
+};
+
+export type DerivedInsight = {
+  type: string;
+  message: string;
+  detail?: string;
+};
+
+export type DerivedDailyRow = {
+  id: string;
+  user_id: string;
+  day: string;
+  readiness: number | null;
+  readiness_sentence: string | null;
+  headline: string | null;
+  recovery: number | null;
+  recovery_baseline: number | null;
+  hrv_ms: number | null;
+  hrv_baseline: number | null;
+  rhr: number | null;
+  rhr_baseline: number | null;
+  sleep_hours: number | null;
+  sleep_baseline: number | null;
+  strain: number | null;
+  training_load: number | null;
+  load_acute: number | null;
+  load_chronic: number | null;
+  acwr: number | null;
+  weight_kg: number | null;
+  weight_ewma: number | null;
+  body_fat_pct: number | null;
+  body_fat_ewma: number | null;
+  flags: DerivedFlag[];
+  insights: DerivedInsight[];
+  created_at: string;
+  updated_at: string;
+}
+
 export type UserSettingsRow = {
   user_id: string;
   source_priority: string[];
@@ -113,6 +179,8 @@ export interface Database {
       sync_state: Mutable<SyncStateRow>;
       daily_summary: Mutable<DailySummaryRow>;
       activity: Mutable<ActivityRow>;
+      body_measurement: Mutable<BodyMeasurementRow>;
+      derived_daily: Mutable<DerivedDailyRow>;
       user_settings: Mutable<UserSettingsRow>;
     };
     Views: Record<string, never>;

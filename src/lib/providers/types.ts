@@ -1,5 +1,6 @@
 import type {
   Activity,
+  BodyMeasurement,
   DailySummary,
   Datatype,
   Source,
@@ -43,6 +44,8 @@ export interface SyncContext {
 export interface SyncResult {
   dailySummaries: DailySummary[];
   activities: Activity[];
+  /** Body-composition snapshots (Withings). Omitted by sources without them. */
+  bodyMeasurements?: BodyMeasurement[];
   /** New watermarks to persist (only for datatypes this run advanced). */
   nextWatermarks: Watermarks;
 }

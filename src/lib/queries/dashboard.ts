@@ -3,8 +3,10 @@ import { getServerDb } from "@/lib/db/server";
 import { isSource, type Source } from "@/lib/normalized/types";
 import type {
   ActivityRow,
+  BodyMeasurementRow,
   ConnectionStatus,
   DailySummaryRow,
+  DerivedDailyRow,
 } from "@/lib/db/types";
 
 /**
@@ -138,6 +140,129 @@ export async function getActivitiesForDate(
       new Date(a.start_time).getTime() + (a.tz_offset_minutes ?? 0) * 60_000;
     return new Date(localMs).toISOString().slice(0, 10) === date;
   });
+}
+
+/**
+ * Latest body-composition snapshot plus the one before it, so the UI can show a
+ * delta (e.g. weight change) without a second round-trip. Both may be null when
+ * no Withings data has synced yet.
+ */
+export interface BodySnapshot {
+  latest: BodyMeasurementRow | null;
+  previous: BodyMeasurementRow | null;
+}
+
+export async function getBodySnapshot(): Promise<BodySnapshot> {
+  const db = await getServerDb();
+  // Withings splits a single weigh-in into multiple same-timestamp measure
+  // groups (e.g. a body-composition group plus a pulse-only group). Anchor on
+  // rows that actually carry weight so the card never lands on the pulse group.
+  const { data, error } = await db
+    .from("body_measurement")
+    .select("*")
+    .not("weight_kg", "is", null)
+    .order("measured_at", { ascending: false })
+    .limit(2);
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  return { latest: rows[0] ?? null, previous: rows[1] ?? null };
+}
+
+export interface BodyTrendPoint {
+  date: string;
+  weightKg: number | null;
+  fatRatioPct: number | null;
+  muscleMassKg: number | null;
+  fatMassKg: number | null;
+}
+
+/**
+ * Body-composition series over N days for the weight/fat/muscle trend chart.
+ * One point per measurement (weigh-ins are sparse, so we don't bucket by day).
+ */
+export async function getBodyTrendSeries(
+  days = 180,
+): Promise<BodyTrendPoint[]> {
+  const db = await getServerDb();
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data, error } = await db
+    .from("body_measurement")
+    .select(
+      "measured_at, weight_kg, fat_ratio_pct, muscle_mass_kg, fat_mass_kg",
+    )
+    .not("weight_kg", "is", null) // skip same-timestamp pulse-only groups
+    .gte("measured_at", since)
+    .order("measured_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => ({
+    date: r.measured_at,
+    weightKg: r.weight_kg,
+    fatRatioPct: r.fat_ratio_pct,
+    muscleMassKg: r.muscle_mass_kg,
+    fatMassKg: r.fat_mass_kg,
+  }));
+}
+
+/**
+ * The briefing row: the most recent day carrying a synthesized headline
+ * (populated by the derived-compute step). Null until the first sync has run.
+ */
+export async function getDerivedBriefing(): Promise<DerivedDailyRow | null> {
+  const db = await getServerDb();
+  const { data, error } = await db
+    .from("derived_daily")
+    .select("*")
+    .not("headline", "is", null)
+    .order("day", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  // Degrade gracefully before the derived layer's migration/first compute lands.
+  if (error) {
+    if (isMissingDerived(error.message)) return null;
+    throw new Error(error.message);
+  }
+  return data ?? null;
+}
+
+/** True when the derived_daily table hasn't been created/cached yet. */
+function isMissingDerived(message: string): boolean {
+  return /derived_daily|schema cache/i.test(message);
+}
+
+export interface DerivedSeriesPoint {
+  date: string;
+  trainingLoad: number | null;
+  recovery: number | null;
+  hrv: number | null;
+  weightEwma: number | null;
+  bodyFatEwma: number | null;
+}
+
+/** Aligned derived series for the load-vs-recovery and body-trend charts. */
+export async function getDerivedSeries(
+  days = 90,
+): Promise<DerivedSeriesPoint[]> {
+  const db = await getServerDb();
+  const since = new Date(Date.now() - days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const { data, error } = await db
+    .from("derived_daily")
+    .select("day, training_load, recovery, hrv_ms, weight_ewma, body_fat_ewma")
+    .gte("day", since)
+    .order("day", { ascending: true });
+  if (error) {
+    if (isMissingDerived(error.message)) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map((r) => ({
+    date: r.day,
+    trainingLoad: r.training_load,
+    recovery: r.recovery,
+    hrv: r.hrv_ms,
+    weightEwma: r.weight_ewma,
+    bodyFatEwma: r.body_fat_ewma,
+  }));
 }
 
 export interface TrendPoint {

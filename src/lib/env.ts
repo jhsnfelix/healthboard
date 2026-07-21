@@ -40,6 +40,8 @@ const serverSchema = z.object({
   OURA_CLIENT_SECRET: z.string().optional(),
   STRAVA_CLIENT_ID: z.string().optional(),
   STRAVA_CLIENT_SECRET: z.string().optional(),
+  WITHINGS_CLIENT_ID: z.string().optional(),
+  WITHINGS_CLIENT_SECRET: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;
@@ -48,7 +50,13 @@ let cachedServerEnv: ServerEnv | null = null;
 
 export function serverEnv(): ServerEnv {
   if (cachedServerEnv) return cachedServerEnv;
-  const parsed = serverSchema.safeParse(process.env);
+  // Treat empty-string env vars (e.g. `SYNC_CRON_SECRET=` left blank in
+  // .env.local) as unset, so optional fields validate as `undefined` rather
+  // than failing `.min(1)` and breaking the whole parse.
+  const sanitized = Object.fromEntries(
+    Object.entries(process.env).map(([k, v]) => [k, v === "" ? undefined : v]),
+  );
+  const parsed = serverSchema.safeParse(sanitized);
   if (!parsed.success) {
     throw new Error(
       `Invalid server environment:\n${parsed.error.issues
