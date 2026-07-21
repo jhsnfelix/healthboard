@@ -4,7 +4,6 @@ import {
   CartesianGrid,
   Line,
   LineChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -16,6 +15,7 @@ import {
 } from "@/lib/normalized/types";
 import type { TrendPoint } from "@/lib/queries/dashboard";
 import { daysAgoMs } from "@/lib/format";
+import { ChartHost } from "@/components/chart-host";
 
 type MetricKey = "recovery" | "hrv" | "rhr" | "sleepHours" | "strain";
 
@@ -67,7 +67,7 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
   }, [points, metric, days]);
 
   return (
-    <section className="min-w-0 max-w-full overflow-hidden rounded-xl border border-border bg-panel p-3 sm:p-5">
+    <section className="min-w-0 max-w-full rounded-xl border border-border bg-panel p-3 sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs uppercase tracking-widest text-text-faint">
           Trends
@@ -112,63 +112,59 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
         </p>
       ) : (
         <>
-          <div className="chart-frame h-52 sm:h-64">
-            <div className="absolute inset-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart
-                  data={rows}
-                  margin={{ top: 8, right: 4, bottom: 0, left: 0 }}
-                >
-                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="date"
-                    tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                    tickFormatter={(d: string) => d.slice(5)}
-                    minTickGap={36}
-                    stroke="var(--border-strong)"
-                  />
-                  <YAxis
-                    tick={{ fill: "var(--text-faint)", fontSize: 10 }}
-                    stroke="var(--border-strong)"
-                    width={32}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: "var(--panel-2)",
-                      border: "1px solid var(--border-strong)",
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                    labelStyle={{ color: "var(--text-dim)" }}
-                    formatter={(value, name) => {
-                      const num =
-                        typeof value === "number" ? value : Number(value);
-                      const label =
-                        SOURCE_META[name as Source]?.label ?? String(name);
-                      return [
-                        Number.isNaN(num)
-                          ? "—"
-                          : `${num.toFixed(meta.digits)}${meta.unit}`,
-                        label,
-                      ];
-                    }}
-                  />
-                  {sources.map((s) => (
-                    <Line
-                      key={s}
-                      type="monotone"
-                      dataKey={s}
-                      stroke={SOURCE_META[s].accent}
-                      strokeWidth={2}
-                      dot={false}
-                      connectNulls={false}
-                      isAnimationActive={false}
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+          <ChartHost height={208}>
+            <LineChart
+              data={rows}
+              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+            >
+              <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" />
+              <XAxis
+                dataKey="date"
+                tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+                tickFormatter={(d: string) => d.slice(5)}
+                minTickGap={36}
+                stroke="var(--border-strong)"
+              />
+              <YAxis
+                tick={{ fill: "var(--text-faint)", fontSize: 10 }}
+                stroke="var(--border-strong)"
+                width={32}
+              />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--panel-2)",
+                  border: "1px solid var(--border-strong)",
+                  borderRadius: 8,
+                  fontSize: 12,
+                }}
+                labelStyle={{ color: "var(--text-dim)" }}
+                formatter={(value, name) => {
+                  const num =
+                    typeof value === "number" ? value : Number(value);
+                  const label =
+                    SOURCE_META[name as Source]?.label ?? String(name);
+                  return [
+                    Number.isNaN(num)
+                      ? "—"
+                      : `${num.toFixed(meta.digits)}${meta.unit}`,
+                    label,
+                  ];
+                }}
+              />
+              {sources.map((s) => (
+                <Line
+                  key={s}
+                  type="monotone"
+                  dataKey={s}
+                  stroke={SOURCE_META[s].accent}
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls={false}
+                  isAnimationActive={false}
+                />
+              ))}
+            </LineChart>
+          </ChartHost>
           <div className="mt-3 flex flex-wrap gap-4">
             {sources.map((s) => (
               <span

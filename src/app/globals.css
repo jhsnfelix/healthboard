@@ -65,22 +65,9 @@ body {
 }
 
 /*
- * Chart host: fixed height + overflow clip. Components place an inner
- * `absolute inset-0` wrapper around ResponsiveContainer so Recharts can
- * measure real pixel bounds without expanding the page width.
+ * Do NOT put overflow:hidden around Recharts — v3 uses a 0×0 overflow:visible
+ * sizing trick, and clipping ancestors hide the chart entirely.
  */
-.chart-frame {
-  position: relative;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.recharts-wrapper,
-.recharts-surface {
-  max-width: 100% !important;
-}
 
 /* Tabular numerals for all metric readouts. */
 .tnum {
