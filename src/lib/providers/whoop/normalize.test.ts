@@ -47,7 +47,7 @@ describe("normalizeWhoopDaily", () => {
   it("assembles cycle + recovery + sleep into one normalized day", () => {
     const d = normalizeWhoopDaily(cycle, recovery, sleep);
     expect(d.source).toBe("whoop");
-    // cycle start 08:00Z at -08:00 => 00:00 local on 2024-03-10
+    // Wake (sleep.end) 14:00Z at -08:00 => 06:00 local on 2024-03-10
     expect(d.date).toBe("2024-03-10");
     expect(d.recoveryScore).toBe(66);
     expect(d.hrvMs).toBe(89.3);
@@ -61,6 +61,41 @@ describe("normalizeWhoopDaily", () => {
     expect(d.sleepStages.deepSec).toBe(5400);
     expect(d.sleepStages.awakeSec).toBe(1800);
     expect(d.scorePending).toBe(false);
+  });
+
+  it("dates the day by wake (sleep.end), not sleep onset", () => {
+    // Fell asleep late evening Jul 21 local (+02), woke morning Jul 22.
+    const lateCycle = whoopCycle.parse({
+      id: 99,
+      start: "2026-07-21T21:33:05.000Z", // 23:33 local Jul 21
+      timezone_offset: "+02:00",
+      score_state: "PENDING_SCORE",
+      score: null,
+    });
+    const lateSleep = whoopSleep.parse({
+      id: "sleep-99",
+      start: "2026-07-21T21:33:05.000Z",
+      end: "2026-07-22T05:10:00.000Z", // 07:10 local Jul 22
+      timezone_offset: "+02:00",
+      score_state: "SCORED",
+      score: {
+        stage_summary: {
+          total_light_sleep_time_milli: 10000000,
+          total_slow_wave_sleep_time_milli: 4000000,
+          total_rem_sleep_time_milli: 5000000,
+          total_awake_time_milli: 1000000,
+        },
+      },
+    });
+    const lateRecovery = whoopRecovery.parse({
+      cycle_id: 99,
+      sleep_id: "sleep-99",
+      score_state: "SCORED",
+      score: { recovery_score: 88, resting_heart_rate: 48, hrv_rmssd_milli: 95 },
+    });
+    const d = normalizeWhoopDaily(lateCycle, lateRecovery, lateSleep);
+    expect(d.date).toBe("2026-07-22");
+    expect(d.recoveryScore).toBe(88);
   });
 
   it("marks scorePending and nulls missing metrics when PENDING_SCORE", () => {

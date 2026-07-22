@@ -204,24 +204,38 @@ export async function getBodyTrendSeries(
 }
 
 /**
- * The briefing row: the most recent day carrying a synthesized headline
- * (populated by the derived-compute step). Null until the first sync has run.
+ * The briefing row: prefer the most recent day that has a synthesized headline
+ * (set by computeDerived on the latest day with signal). Fall back to the
+ * latest day that carries recovery so the UI stays live even if headline
+ * assignment lagged a sync.
  */
 export async function getDerivedBriefing(): Promise<DerivedDailyRow | null> {
   const db = await getServerDb();
-  const { data, error } = await db
+  const withHeadline = await db
     .from("derived_daily")
     .select("*")
     .not("headline", "is", null)
     .order("day", { ascending: false })
     .limit(1)
     .maybeSingle();
-  // Degrade gracefully before the derived layer's migration/first compute lands.
-  if (error) {
-    if (isMissingDerived(error.message)) return null;
-    throw new Error(error.message);
+  if (withHeadline.error) {
+    if (isMissingDerived(withHeadline.error.message)) return null;
+    throw new Error(withHeadline.error.message);
   }
-  return data ?? null;
+  if (withHeadline.data) return withHeadline.data;
+
+  const withRecovery = await db
+    .from("derived_daily")
+    .select("*")
+    .not("recovery", "is", null)
+    .order("day", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (withRecovery.error) {
+    if (isMissingDerived(withRecovery.error.message)) return null;
+    throw new Error(withRecovery.error.message);
+  }
+  return withRecovery.data ?? null;
 }
 
 /** True when the derived_daily table hasn't been created/cached yet. */

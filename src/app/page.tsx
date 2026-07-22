@@ -80,7 +80,16 @@ export default async function DashboardPage() {
   const lastSyncBySource: Partial<Record<Source, string | null>> = {};
   for (const c of connections) lastSyncBySource[c.source] = c.lastSyncAt;
 
-  const today = latestDate ?? new Date().toISOString().slice(0, 10);
+  // Prefer the briefing's day so Details matches the synthesized report; fall
+  // back to the newest stored summary when the derived layer hasn't run yet.
+  const calendarToday = new Date().toISOString().slice(0, 10);
+  const focusDate = briefing?.day ?? latestDate ?? calendarToday;
+  const focusSummaries =
+    focusDate === latestDate
+      ? summaries
+      : focusDate
+        ? await getSummariesForDate(focusDate)
+        : [];
   const showBody =
     bodySnapshot.latest != null || configured.includes("withings");
   const hasConnection = connections.some((c) => c.status !== "disconnected");
@@ -89,7 +98,11 @@ export default async function DashboardPage() {
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden">
       <TopBar email={user.email} />
       <main className="mx-auto w-full max-w-7xl space-y-5 overflow-x-hidden px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6">
-        <DailyBriefing briefing={briefing} series={derivedSeries} />
+        <DailyBriefing
+          briefing={briefing}
+          series={derivedSeries}
+          calendarToday={calendarToday}
+        />
 
         <div className="flex items-center gap-3 pt-1">
           <span className="text-xs uppercase tracking-widest text-text-faint">
@@ -99,9 +112,10 @@ export default async function DashboardPage() {
         </div>
 
         <DayCard
-          date={today}
-          summaries={summaries}
+          date={focusDate}
+          summaries={focusSummaries}
           lastSyncBySource={lastSyncBySource}
+          label={focusDate === calendarToday ? "Today" : "Latest day"}
         />
 
         {showBody ? (

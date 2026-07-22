@@ -136,9 +136,12 @@ function FlagRow({ flag }: { flag: DerivedFlag }) {
 export function DailyBriefing({
   briefing,
   series,
+  calendarToday,
 }: {
   briefing: DerivedDailyRow | null;
   series: DerivedSeriesPoint[];
+  /** UTC calendar date `YYYY-MM-DD` for "is this briefing for today?" */
+  calendarToday?: string;
 }) {
   if (!briefing) {
     return (
@@ -156,6 +159,8 @@ export function DailyBriefing({
 
   const flags = briefing.flags ?? [];
   const insights = briefing.insights ?? [];
+  const behindToday =
+    calendarToday != null && briefing.day < calendarToday;
 
   return (
     <section className="fade-in min-w-0 max-w-full space-y-4 rounded-xl border border-border-strong bg-panel p-4 sm:space-y-5 sm:p-6">
@@ -167,14 +172,22 @@ export function DailyBriefing({
           <RecoveryGauge score={briefing.readiness} size={88} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex min-w-0 items-center gap-2">
+          <div className="mb-1 flex min-w-0 flex-wrap items-center gap-2">
             <Sparkles size={13} className="shrink-0 text-accent" />
             <h2 className="truncate text-[11px] uppercase tracking-widest text-text-faint sm:text-xs">
               Daily briefing · {fmtDate(briefing.day)}
             </h2>
+            {behindToday ? (
+              <span className="rounded bg-warn/10 px-1.5 py-0.5 text-[10px] font-medium text-warn">
+                waiting on today&apos;s WHOOP
+              </span>
+            ) : null}
           </div>
           <p className="text-base font-medium leading-snug text-text sm:text-lg">
-            {briefing.headline}
+            {briefing.headline ??
+              (behindToday
+                ? "Yesterday’s scores are in — sync again after WHOOP posts today’s recovery."
+                : "Your day is coming into focus.")}
           </p>
           {briefing.readiness_sentence ? (
             <p className="mt-1 text-sm text-text-dim">
