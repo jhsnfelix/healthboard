@@ -1,31 +1,27 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Check,
-  MessageCircle,
-  Send,
-  Sparkles,
-  ThumbsDown,
-  ThumbsUp,
-  X,
-} from "lucide-react";
+import { Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import type {
   CoachChatMessageRow,
   CoachPromptRow,
   EvidenceTier,
   PlanProposalRow,
 } from "@/lib/db/types";
+import { Button, ChatBubble, EvidenceBadge } from "@/components/ui";
 
 /**
- * Advisory coach surface: a floating bubble that opens a chat panel. It answers
- * proactive prompts (tap an RPE or reply in text), streams the coaching Q&A, and
- * renders plan proposals with Approve / Reject — the only place plan changes are
- * ever applied, and only on explicit user action. Assistant answers can be rated
- * up/down; that signal feeds future coaching turns.
+ * Advisory coach surface: a controlled chat panel (opened from the shell FAB).
+ * It answers proactive prompts (quick-reply an effort or reply in text), streams
+ * the coaching Q&A, and renders plan proposals with Approve / Reject — the only
+ * place plan changes are ever applied, and only on explicit user action.
+ * Assistant answers can be rated up/down; that signal feeds future turns.
  */
 
 interface TurnMeta {
+  assessment?: string;
+  recommendation?: string;
+  reasoning?: string;
   evidence_tier?: EvidenceTier | null;
   citations?: { kind: string; ref: string }[];
   confidence?: number;
@@ -34,17 +30,25 @@ interface TurnMeta {
 
 type Rating = 1 | -1;
 
-const RPE_SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+/** Quick-reply effort → representative RPE for the log path. */
+const EFFORT_CHIPS: { label: string; rpe: number }[] = [
+  { label: "Easy", rpe: 3 },
+  { label: "Moderate", rpe: 5 },
+  { label: "Hard", rpe: 8 },
+];
 
-const TIER_STYLE: Record<EvidenceTier, string> = {
-  established: "bg-good/15 text-good",
-  reasonable: "bg-accent/15 text-accent",
-  speculative: "bg-warn/15 text-warn",
-};
-
-export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
+export function CoachChat({
+  open,
+  onClose,
+  scopeSources = 0,
+  scopeDays = 0,
+}: {
+  open: boolean;
+  onClose: () => void;
+  scopeSources?: number;
+  scopeDays?: number;
+}) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [sending, setSending] = useState(false);
   const [input, setInput] = useState("");
@@ -52,7 +56,6 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
   const [prompts, setPrompts] = useState<CoachPromptRow[]>([]);
   const [proposals, setProposals] = useState<PlanProposalRow[]>([]);
   const [feedback, setFeedback] = useState<Record<string, Rating>>({});
-  const [badge, setBadge] = useState(pendingCount);
   const scrollRef = useRef<HTMLDivElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
@@ -63,7 +66,6 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
     setMessages(history);
     setPrompts(res.prompts ?? []);
     setProposals(res.proposals ?? []);
-    setBadge((res.prompts?.length ?? 0) + (res.proposals?.length ?? 0));
     const fb: Record<string, Rating> = {};
     for (const m of history) {
       if (m.feedback === 1 || m.feedback === -1) fb[m.id] = m.feedback;
@@ -72,10 +74,12 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
     setLoaded(true);
   }, []);
 
-  const openPanel = useCallback(() => {
-    setOpen(true);
-    if (!loaded) void loadState();
-  }, [loaded, loadState]);
+  useEffect(() => {
+    // loadState only mutates state after an awaited fetch (not a synchronous
+    // cascade), so this lazy load-on-open is safe.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open && !loaded) void loadState();
+  }, [open, loaded, loadState]);
 
   useEffect(() => {
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -85,7 +89,7 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
     const el = taRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
   }, []);
 
   const send = useCallback(
@@ -175,39 +179,30 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
     [router],
   );
 
-  if (!open) {
-    return (
-      <button
-        onClick={openPanel}
-        aria-label="Open coach"
-        className="fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-panel text-accent shadow-lg transition hover:border-accent hover:text-accent pb-[env(safe-area-inset-bottom)]"
-      >
-        <MessageCircle size={20} />
-        {badge > 0 ? (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-bg">
-            {badge}
-          </span>
-        ) : null}
-      </button>
-    );
-  }
+  if (!open) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 flex h-[88dvh] max-h-[88dvh] flex-col overflow-hidden rounded-t-2xl border border-border-strong bg-panel shadow-2xl fade-in sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(760px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:w-[min(440px,calc(100vw-2rem))] sm:rounded-2xl">
-      <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Sparkles size={15} className="text-accent" />
-          <span className="text-sm font-medium text-text">Coach</span>
-          <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-faint">
-            advisory
-          </span>
+    <div className="fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[92dvh] max-h-[92dvh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-sheet border border-line bg-bg shadow-2xl fade-in sm:bottom-4 sm:h-[min(760px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:rounded-sheet">
+      <header className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3.5">
+        <span className="grid h-[27px] w-[27px] shrink-0 place-items-center rounded-[9px] bg-accent font-sans text-[13px] font-black text-white">
+          C
+        </span>
+        <div className="min-w-0">
+          <div className="font-sans text-[14.5px] font-bold tracking-[-0.015em] text-text">
+            Coach
+          </div>
+          <div className="font-mono text-[10px] tracking-[0.05em] text-dim">
+            {scopeSources > 0
+              ? `Reading ${scopeSources} source${scopeSources === 1 ? "" : "s"} · ${scopeDays} days`
+              : "Advisory · you approve every change"}
+          </div>
         </div>
         <button
-          onClick={() => setOpen(false)}
+          onClick={onClose}
           aria-label="Close coach"
-          className="text-text-faint transition hover:text-text"
+          className="ml-auto rounded p-1 text-dim transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <X size={18} />
+          <X size={20} />
         </button>
       </header>
 
@@ -216,7 +211,7 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
         className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
       >
         {messages.length === 0 && prompts.length === 0 && proposals.length === 0 ? (
-          <p className="mt-8 text-center text-sm text-text-dim">
+          <p className="mt-8 text-center font-sans text-sm text-muted">
             Ask about today&apos;s training, how a session should look given your
             recovery, or log how a workout felt.
           </p>
@@ -253,12 +248,12 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
           e.preventDefault();
           void send(input);
         }}
-        className="flex shrink-0 items-end gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        className="flex shrink-0 items-end gap-2.5 border-t border-line px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3"
       >
         <textarea
           ref={taRef}
           value={input}
-          rows={2}
+          rows={1}
           onChange={(e) => {
             setInput(e.target.value);
             autosize();
@@ -269,14 +264,14 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
               void send(input);
             }
           }}
-          placeholder="Message your coach…"
-          className="max-h-40 min-h-[52px] min-w-0 flex-1 resize-none rounded-lg border border-border bg-panel-2 px-3 py-2 text-sm leading-relaxed text-text outline-none placeholder:text-text-faint focus:border-accent"
+          placeholder="Ask or log a session…"
+          className="max-h-[132px] min-h-[44px] min-w-0 flex-1 resize-none rounded-[22px] border border-line bg-surface px-4 py-3 font-sans text-[13.5px] leading-snug text-text outline-none placeholder:text-dim focus:border-accent"
         />
         <button
           type="submit"
           disabled={sending || !input.trim()}
           aria-label="Send"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-bg transition disabled:opacity-40"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-white transition hover:bg-accent-deep disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
         >
           <Send size={16} />
         </button>
@@ -297,38 +292,43 @@ function MessageBubble({
   const isUser = message.role === "user";
   const turn = (message.turn ?? null) as TurnMeta | null;
   const persisted = !message.id.startsWith("tmp-");
+  const showCaveat =
+    !isUser &&
+    turn?.reasoning &&
+    (turn.evidence_tier === "reasonable" || turn.evidence_tier === "speculative");
 
   return (
     <div className={isUser ? "flex flex-col items-end" : "flex flex-col items-start"}>
-      <div
-        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm leading-relaxed ${
-          isUser
-            ? "rounded-br-sm bg-accent/15 text-text"
-            : "rounded-bl-sm bg-panel-2 text-text-dim"
-        }`}
-      >
+      <ChatBubble role={isUser ? "user" : "assistant"}>
         {message.content}
+        {showCaveat ? (
+          <span className="mt-2.5 block border-t border-line pt-2.5 font-mono text-[10.5px] leading-[1.55] tracking-[0.01em] text-accent">
+            ⚠ {turn?.reasoning}
+          </span>
+        ) : null}
         {!isUser && turn?.evidence_tier ? (
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <TierBadge tier={turn.evidence_tier} />
+          <span className="mt-2.5 flex items-center gap-2">
+            <EvidenceBadge tier={turn.evidence_tier} />
             {turn.citations && turn.citations.length > 0 ? (
-              <span className="text-[10px] text-text-faint">
+              <span className="font-mono text-[9.5px] tracking-[0.03em] text-dim">
                 {turn.citations.length} citation
                 {turn.citations.length > 1 ? "s" : ""}
               </span>
             ) : null}
-          </div>
+          </span>
         ) : null}
-      </div>
+      </ChatBubble>
 
       {!isUser && persisted ? (
-        <div className="mt-1 flex items-center gap-1.5 pl-1">
-          <span className="text-[10px] text-text-faint">How did the agent answer?</span>
+        <div className="mb-1 mt-1 flex items-center gap-1.5 pl-1">
+          <span className="font-mono text-[9.5px] tracking-[0.04em] text-dim">
+            How did the agent answer?
+          </span>
           <button
             onClick={() => onRate(message.id, 1)}
             aria-label="Good answer"
-            className={`rounded p-1 transition hover:text-good ${
-              rating === 1 ? "text-good" : "text-text-faint"
+            className={`rounded p-1 transition hover:text-cool ${
+              rating === 1 ? "text-cool" : "text-dim"
             }`}
           >
             <ThumbsUp size={13} />
@@ -336,8 +336,8 @@ function MessageBubble({
           <button
             onClick={() => onRate(message.id, -1)}
             aria-label="Bad answer"
-            className={`rounded p-1 transition hover:text-bad ${
-              rating === -1 ? "text-bad" : "text-text-faint"
+            className={`rounded p-1 transition hover:text-alert ${
+              rating === -1 ? "text-alert" : "text-dim"
             }`}
           >
             <ThumbsDown size={13} />
@@ -351,24 +351,16 @@ function MessageBubble({
 function TypingIndicator() {
   return (
     <div className="flex justify-start">
-      <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-panel-2 px-3 py-2.5">
+      <div className="flex items-center gap-1 rounded-[15px] rounded-bl-[5px] border border-line bg-surface px-4 py-3">
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-faint"
+            className="h-1.5 w-1.5 rounded-full bg-dim motion-safe:animate-bounce"
             style={{ animationDelay: `${i * 150}ms` }}
           />
         ))}
       </div>
     </div>
-  );
-}
-
-function TierBadge({ tier }: { tier: EvidenceTier }) {
-  return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${TIER_STYLE[tier]}`}>
-      {tier}
-    </span>
   );
 }
 
@@ -379,20 +371,28 @@ function ProposalCard({
   proposal: PlanProposalRow;
   onDecide: (p: PlanProposalRow, d: "approve" | "reject") => void;
 }) {
+  const reversibility =
+    proposal.changes.length > 0
+      ? `${proposal.changes
+          .map((c) => `${c.day} ${c.action}`)
+          .join(" · ")} · reversible`
+      : "reversible";
   return (
-    <div className="rounded-xl border border-accent/40 bg-panel-2 p-3">
+    <div className="rounded-card border border-line bg-surface-2 p-4">
       <div className="mb-1.5 flex items-center gap-2">
-        <span className="text-[10px] uppercase tracking-wide text-accent">
+        <span className="font-mono text-[9px] font-medium uppercase tracking-[0.12em] text-accent">
           Proposed change
         </span>
-        {proposal.evidence_tier ? <TierBadge tier={proposal.evidence_tier} /> : null}
+        {proposal.evidence_tier ? <EvidenceBadge tier={proposal.evidence_tier} /> : null}
       </div>
-      <p className="text-sm text-text">{proposal.summary}</p>
+      <p className="font-sans text-[13.5px] leading-relaxed text-text">
+        {proposal.summary}
+      </p>
       {proposal.changes.length > 0 ? (
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-2.5 space-y-1">
           {proposal.changes.map((c, i) => (
-            <li key={i} className="text-xs text-text-dim">
-              <span className="font-mono text-text-faint">{c.day}</span> {c.action}
+            <li key={i} className="font-sans text-xs text-muted">
+              <span className="font-mono text-dim">{c.day}</span> {c.action}
               {c.session
                 ? ` → ${c.session.sport_family}/${c.session.intensity}${
                     c.session.duration_min ? ` ${c.session.duration_min}min` : ""
@@ -402,20 +402,15 @@ function ProposalCard({
           ))}
         </ul>
       ) : null}
-      <div className="mt-3 flex gap-2">
-        <button
-          onClick={() => onDecide(proposal, "approve")}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-accent py-1.5 text-xs font-medium text-bg transition hover:opacity-90"
-        >
-          <Check size={13} /> Approve
-        </button>
-        <button
-          onClick={() => onDecide(proposal, "reject")}
-          className="flex-1 rounded-lg border border-border py-1.5 text-xs text-text-dim transition hover:border-border-strong hover:text-text"
-        >
-          Dismiss
-        </button>
+      <div className="mt-4 flex gap-2">
+        <Button onClick={() => onDecide(proposal, "reject")}>Keep plan</Button>
+        <Button variant="primary" onClick={() => onDecide(proposal, "approve")}>
+          Approve change
+        </Button>
       </div>
+      <p className="mt-3 text-center font-mono text-[10px] leading-[1.5] tracking-[0.04em] text-dim">
+        {reversibility}
+      </p>
     </div>
   );
 }
@@ -432,50 +427,47 @@ function PromptCard({
   onText: (text: string) => void;
 }) {
   return (
-    <div className="rounded-xl border border-border bg-panel-2 p-3">
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <p className="text-sm text-text">{prompt.question}</p>
+    <div className="rounded-card border border-line bg-surface p-4">
+      <div className="mb-2.5 flex items-start justify-between gap-2">
+        <p className="font-sans text-[13.5px] leading-relaxed text-text">
+          {prompt.question}
+        </p>
         <button
           onClick={() => onDismiss(prompt)}
           aria-label="Dismiss"
-          className="mt-0.5 shrink-0 text-text-faint transition hover:text-text"
+          className="mt-0.5 shrink-0 rounded p-0.5 text-dim transition hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <X size={14} />
         </button>
       </div>
       {prompt.kind === "feel" ? (
-        <div className="flex flex-wrap gap-1">
-          {RPE_SCALE.map((n) => (
+        <div className="flex flex-wrap gap-[7px]">
+          {EFFORT_CHIPS.map((c) => (
             <button
-              key={n}
-              onClick={() => onRpe(prompt, n)}
-              className="h-7 w-7 rounded-md border border-border text-xs text-text-dim transition hover:border-accent hover:text-accent"
+              key={c.label}
+              onClick={() => onRpe(prompt, c.rpe)}
+              className="rounded-[21px] border border-line bg-surface px-3.5 py-2.5 font-sans text-xs font-medium text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              {n}
+              {c.label}
             </button>
           ))}
+          <button
+            onClick={() => onText("Let me describe how it felt.")}
+            className="rounded-[21px] border border-line bg-surface px-3.5 py-2.5 font-sans text-xs font-medium text-muted transition hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Type instead
+          </button>
         </div>
       ) : (
         <div className="flex gap-2">
-          <button
-            onClick={() => onText("That was one session.")}
-            className="flex-1 rounded-lg border border-border py-1.5 text-xs text-text-dim transition hover:border-accent hover:text-accent"
-          >
+          <Button onClick={() => onText("That was one session.")}>
             One session
-          </button>
-          <button
-            onClick={() => onText("That was two separate sessions.")}
-            className="flex-1 rounded-lg border border-border py-1.5 text-xs text-text-dim transition hover:border-accent hover:text-accent"
-          >
+          </Button>
+          <Button onClick={() => onText("That was two separate sessions.")}>
             Two sessions
-          </button>
+          </Button>
         </div>
       )}
-      {prompt.kind === "feel" ? (
-        <span className="mt-1.5 block text-[10px] text-text-faint">
-          tap an RPE (1 easy · 10 max) or just tell me below
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -500,7 +492,7 @@ function localMsg(
   };
 }
 
-function renderTurn(turn: TurnMeta & { assessment?: string; recommendation?: string }): string {
+function renderTurn(turn: TurnMeta): string {
   if (turn.refusal && (turn.confidence ?? 1) < 0.3) return turn.refusal;
   const parts = [turn.assessment, turn.recommendation].filter(Boolean) as string[];
   if (turn.refusal) parts.push(turn.refusal);

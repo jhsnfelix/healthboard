@@ -29,7 +29,10 @@ export function fmtDistanceKm(m: number | null | undefined): string {
 }
 
 export function fmtDate(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+  // Pin the locale so server and client render identically (a `undefined`
+  // locale resolves to the host default, which differs between the Node server
+  // and the browser and triggers a hydration mismatch).
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", {
     weekday: "short",
     month: "short",
     day: "numeric",

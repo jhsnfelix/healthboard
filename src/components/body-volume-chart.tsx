@@ -36,7 +36,11 @@ export function BodyVolumeChart({
   const label = metric === "weight" ? "Weight (smoothed)" : "Body fat (smoothed)";
 
   return (
-    <div className="min-w-0 max-w-full">
+    <div
+      className="min-w-0 max-w-full"
+      role="img"
+      aria-label={`${label} over time with training volume`}
+    >
       <div className="mb-3 flex items-center justify-between gap-2">
         <span className="min-w-0 text-xs uppercase tracking-widest text-text-faint">
           Body vs. volume

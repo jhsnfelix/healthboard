@@ -1,50 +1,90 @@
 @import "tailwindcss";
 
 /*
- * Dark, dense "instrument panel" theme. Source accents are used only as badges/
- * borders (not fills). Traffic-light tokens carry recovery/readiness semantics
- * consistently across sources. Tabular numerals everywhere metrics appear.
+ * "Satoshi / Ultraviolet" theme. Warm near-black with a violet undertone; a
+ * single violet + cyan signal system (no traffic-light green). Source colours
+ * are attribution accents only (dots / chart series), never fills. Satoshi
+ * carries display/values/prose; Roboto Mono carries labels/deltas/eyebrows.
+ * Tabular numerals everywhere metrics appear.
  */
 :root {
-  --bg: #07090c;
-  --panel: #0d1117;
-  --panel-2: #11161d;
-  --border: #1e2732;
-  --border-strong: #2b3644;
-  --text: #e6edf3;
-  --text-dim: #9aa7b4;
-  --text-faint: #5c6773;
+  --bg: #0b0b10;
+  --surface: #14141c;
+  --surface-2: #1b1b26;
+  --line: #282833;
+  --text: #ececf2;
+  --muted: #8e8ea3;
+  /* Mockup used #5C5C70 (~3.0:1 on --bg) which fails WCAG AA for the small mono
+     captions dim is used on. Lifted to ~4.7:1 while staying below muted. */
+  --dim: #7a7a90;
 
-  --whoop: #e5322d;
-  --oura: #7c8aa0;
-  --strava: #fc4c02;
-  --withings: #00c2c7;
-
-  --good: #34d399;
+  --accent: #8b5cf6;
+  --accent-deep: #6d3fd4;
+  --cool: #22d3ee;
+  --alert: #f0546b;
   --warn: #fbbf24;
-  --bad: #f87171;
-  --accent: #38bdf8;
+
+  --whoop: #e8474b;
+  --oura: #8c9ebf;
+  --strava: #fc5200;
+  --withings: #31c9b0;
+
+  /* Radii scale: tiles / cards / FAB / sheets. */
+  --radius-tile: 12px;
+  --radius-card: 16px;
+  --radius-fab: 18px;
+  --radius-sheet: 22px;
+
+  /* Legacy raw-var aliases so pre-redesign inline styles (chart gridlines,
+     tooltips, gradients that read var(--panel-2) etc.) keep resolving. Green
+     "good" now maps to cyan; no traffic-light green. */
+  --panel: var(--surface);
+  --panel-2: var(--surface-2);
+  --border: var(--line);
+  --border-strong: var(--line);
+  --text-dim: var(--muted);
+  --text-faint: var(--dim);
+  --good: var(--cool);
+  --bad: var(--alert);
 }
 
 @theme inline {
+  /* Canonical Ultraviolet vocabulary. */
   --color-bg: var(--bg);
-  --color-panel: var(--panel);
-  --color-panel-2: var(--panel-2);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
   --color-text: var(--text);
-  --color-text-dim: var(--text-dim);
-  --color-text-faint: var(--text-faint);
+  --color-muted: var(--muted);
+  --color-dim: var(--dim);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-cool: var(--cool);
+  --color-alert: var(--alert);
+  --color-warn: var(--warn);
   --color-whoop: var(--whoop);
   --color-oura: var(--oura);
   --color-strava: var(--strava);
   --color-withings: var(--withings);
-  --color-good: var(--good);
-  --color-warn: var(--warn);
-  --color-bad: var(--bad);
-  --color-accent: var(--accent);
-  --font-sans: var(--font-fira-sans);
-  --font-mono: var(--font-fira-code);
+
+  /* Back-compat aliases so pre-redesign components keep working while screens
+     migrate. Old green "good" now maps to cyan; no traffic-light green. */
+  --color-panel: var(--surface);
+  --color-panel-2: var(--surface-2);
+  --color-border: var(--line);
+  --color-border-strong: var(--line);
+  --color-text-dim: var(--muted);
+  --color-text-faint: var(--dim);
+  --color-good: var(--cool);
+  --color-bad: var(--alert);
+
+  --font-sans: var(--font-satoshi), system-ui, sans-serif;
+  --font-mono: var(--font-roboto-mono), ui-monospace, monospace;
+
+  --radius-tile: var(--radius-tile);
+  --radius-card: var(--radius-card);
+  --radius-fab: var(--radius-fab);
+  --radius-sheet: var(--radius-sheet);
 }
 
 html {
@@ -57,7 +97,7 @@ html {
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-satoshi), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
   max-width: 100%;
@@ -104,7 +144,7 @@ body {
   height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: var(--line);
   border-radius: 6px;
 }
 ::-webkit-scrollbar-track {

@@ -279,6 +279,83 @@ export async function getDerivedSeries(
   }));
 }
 
+export interface PromptContext {
+  promptId: string;
+  activityGroupId: string;
+  kind: "feel" | "one_or_two";
+  question: string;
+  createdAt: string;
+  sportType: string | null;
+  sportFamily: string | null;
+  startTime: string;
+  tzOffsetMinutes: number | null;
+  durationSec: number | null;
+  distanceM: number | null;
+  avgHr: number | null;
+  sources: Source[];
+  merged: boolean;
+}
+
+/**
+ * Read-only context for a proactive prompt, used by the Log-session sheet's
+ * activity card (sport, duration, stats, merged-source badge). Returns null when
+ * the prompt/group is missing or the coach tables haven't been migrated yet —
+ * never throws so the dashboard stays resilient.
+ */
+export async function getPromptContext(
+  promptId: string,
+): Promise<PromptContext | null> {
+  const db = await getServerDb();
+  try {
+    const prompt = await db
+      .from("coach_prompt")
+      .select("id, kind, question, created_at, activity_group_id")
+      .eq("id", promptId)
+      .maybeSingle();
+    if (prompt.error || !prompt.data) return null;
+
+    const group = await db
+      .from("activity_group")
+      .select(
+        "sport_type, sport_family, start_time, primary_activity_id, member_ids, source_count",
+      )
+      .eq("id", prompt.data.activity_group_id)
+      .maybeSingle();
+    if (group.error || !group.data) return null;
+
+    const memberIds: string[] = group.data.member_ids ?? [];
+    const acts = await db
+      .from("activity")
+      .select("id, source, duration_sec, distance_m, avg_hr, tz_offset_minutes")
+      .in("id", memberIds.length > 0 ? memberIds : [group.data.primary_activity_id]);
+    const rows = acts.data ?? [];
+    const primary =
+      rows.find((r) => r.id === group.data!.primary_activity_id) ?? rows[0] ?? null;
+    const sources = [
+      ...new Set(rows.map((r) => r.source).filter(isSource)),
+    ] as Source[];
+
+    return {
+      promptId: prompt.data.id,
+      activityGroupId: prompt.data.activity_group_id,
+      kind: prompt.data.kind,
+      question: prompt.data.question,
+      createdAt: prompt.data.created_at,
+      sportType: group.data.sport_type,
+      sportFamily: group.data.sport_family,
+      startTime: group.data.start_time,
+      tzOffsetMinutes: primary?.tz_offset_minutes ?? null,
+      durationSec: primary?.duration_sec ?? null,
+      distanceM: primary?.distance_m ?? null,
+      avgHr: primary?.avg_hr ?? null,
+      sources,
+      merged: (group.data.source_count ?? sources.length) > 1,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface TrendPoint {
   date: string;
   source: Source;

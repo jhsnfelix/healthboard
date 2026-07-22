@@ -111,7 +111,7 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
           No trend data yet — sync a source to populate charts.
         </p>
       ) : (
-        <>
+        <div role="img" aria-label={`${meta.label} trend over the last ${days} days`}>
           <ChartHost height={208}>
             <LineChart
               data={rows}
@@ -179,7 +179,7 @@ export function TrendCharts({ points }: { points: TrendPoint[] }) {
               </span>
             ))}
           </div>
-        </>
+        </div>
       )}
     </section>
   );
