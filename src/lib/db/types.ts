@@ -84,6 +84,7 @@ export type ActivityRow = {
   strain: number | null;
   hr_zones: unknown;
   tz_offset_minutes: number | null;
+  load_model: LoadModelValue | null;
   is_duplicate: boolean;
   is_primary: boolean;
   duplicate_of: string | null;
@@ -165,6 +166,165 @@ export type UserSettingsRow = {
   updated_at: string;
 }
 
+// ---------------------------------------------------------------------------
+// AI Coach (v3)
+// ---------------------------------------------------------------------------
+
+export type LoadModelValue =
+  | "endurance"
+  | "intermittent"
+  | "strength"
+  | "skill_low_load";
+
+export type ActivityGroupRow = {
+  id: string;
+  user_id: string;
+  start_time: string;
+  end_time: string | null;
+  sport_type: string | null;
+  sport_family: string | null;
+  load_model: LoadModelValue | null;
+  primary_activity_id: string;
+  member_ids: string[];
+  source_count: number;
+  dedup_confidence: "high" | "low";
+  prompted_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SessionFlag = {
+  type: string;
+  label: string;
+};
+
+export type SessionLogRow = {
+  id: string;
+  user_id: string;
+  activity_group_id: string | null;
+  raw_text: string | null;
+  rpe: number | null;
+  rpe_estimate: number | null;
+  flags: SessionFlag[];
+  sentiment: "positive" | "neutral" | "negative" | null;
+  source: "text" | "taps";
+  extraction_confidence: number | null;
+  user_overrides: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoachPromptRow = {
+  id: string;
+  user_id: string;
+  activity_group_id: string;
+  status: "pending" | "answered" | "dismissed" | "skipped";
+  kind: "feel" | "one_or_two";
+  question: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoachSettingsRow = {
+  user_id: string;
+  max_prompts_per_day: number;
+  quiet_hours_start: number;
+  quiet_hours_end: number;
+  tz_offset_minutes: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PlanSession = {
+  day: string;
+  sport_family: string;
+  intensity: "easy" | "moderate" | "hard" | "rest";
+  duration_min: number | null;
+  notes: string | null;
+};
+
+export type TrainingPlanRow = {
+  id: string;
+  user_id: string;
+  active_version: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TrainingPlanVersionRow = {
+  id: string;
+  plan_id: string;
+  user_id: string;
+  version: number;
+  sessions: PlanSession[];
+  created_by: "user" | "coach";
+  note: string | null;
+  created_at: string;
+};
+
+export type PlanChange = {
+  day: string;
+  action: "add" | "modify" | "remove";
+  session: PlanSession | null;
+  reason: string;
+};
+
+export type Citation = {
+  kind: "kb" | "activity" | "metric" | "plan";
+  ref: string;
+};
+
+export type PlanProposalRow = {
+  id: string;
+  user_id: string;
+  status: "pending" | "approved" | "rejected" | "expired";
+  summary: string;
+  changes: PlanChange[];
+  citations: Citation[];
+  evidence_tier: "established" | "reasonable" | "speculative" | null;
+  applied_version: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EvidenceTier = "established" | "reasonable" | "speculative";
+
+export type KbEntryRow = {
+  id: string;
+  slug: string;
+  title: string;
+  body: string;
+  evidence_tier: EvidenceTier;
+  tags: string[];
+  user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoachChatMessageRow = {
+  id: string;
+  user_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  turn: unknown;
+  created_at: string;
+};
+
+export type CoachDailyNoteRow = {
+  user_id: string;
+  day: string;
+  note: string | null;
+  evidence_tier: EvidenceTier | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CoachContextRow = {
+  user_id: string;
+  summary: string | null;
+  updated_at: string;
+};
+
 type Mutable<T> = {
   Row: T;
   Insert: Partial<T>;
@@ -182,6 +342,17 @@ export interface Database {
       body_measurement: Mutable<BodyMeasurementRow>;
       derived_daily: Mutable<DerivedDailyRow>;
       user_settings: Mutable<UserSettingsRow>;
+      activity_group: Mutable<ActivityGroupRow>;
+      session_log: Mutable<SessionLogRow>;
+      coach_prompt: Mutable<CoachPromptRow>;
+      coach_settings: Mutable<CoachSettingsRow>;
+      training_plan: Mutable<TrainingPlanRow>;
+      training_plan_version: Mutable<TrainingPlanVersionRow>;
+      plan_proposal: Mutable<PlanProposalRow>;
+      kb_entry: Mutable<KbEntryRow>;
+      coach_chat_message: Mutable<CoachChatMessageRow>;
+      coach_daily_note: Mutable<CoachDailyNoteRow>;
+      coach_athlete_context: Mutable<CoachContextRow>;
     };
     Views: Record<string, never>;
     Functions: Record<string, never>;

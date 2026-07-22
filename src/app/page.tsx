@@ -14,8 +14,12 @@ import {
   getSummariesForDate,
   getTrendSeries,
 } from "@/lib/queries/dashboard";
+import { getCoachDailyNote } from "@/lib/coach/note";
+import { getPendingPrompts } from "@/lib/coach/prompting";
+import { getPendingProposals } from "@/lib/coach/plan";
 import { TopBar } from "@/components/top-bar";
 import { DailyBriefing } from "@/components/daily-briefing";
+import { CoachChat } from "@/components/coach-chat";
 import { AutoSync } from "@/components/auto-sync";
 import { DayCard } from "@/components/day-card";
 import { BodyCard } from "@/components/body-card";
@@ -26,6 +30,36 @@ import { HistoryRail } from "@/components/history-rail";
 
 // Always render fresh from the local DB (fast — no provider calls on this path).
 export const dynamic = "force-dynamic";
+
+interface CoachSurfaces {
+  note: { note: string | null; evidence_tier: "established" | "reasonable" | "speculative" | null } | null;
+  badge: number;
+}
+
+/** Coach reads for the dashboard, resilient to a pre-migration database. */
+async function loadCoachSurfaces(
+  userId: string,
+  calendarToday: string,
+  briefingDay: string | null,
+): Promise<CoachSurfaces> {
+  try {
+    const [noteToday, noteFocus, prompts, proposals] = await Promise.all([
+      getCoachDailyNote(userId, calendarToday),
+      briefingDay && briefingDay !== calendarToday
+        ? getCoachDailyNote(userId, briefingDay)
+        : Promise.resolve(null),
+      getPendingPrompts(userId),
+      getPendingProposals(userId),
+    ]);
+    return {
+      note: noteToday ?? noteFocus,
+      badge: prompts.length + proposals.length,
+    };
+  } catch {
+    // Coach tables not migrated yet — the rest of the dashboard still renders.
+    return { note: null, badge: 0 };
+  }
+}
 
 function SetupNotice() {
   return (
@@ -94,6 +128,14 @@ export default async function DashboardPage() {
     bodySnapshot.latest != null || configured.includes("withings");
   const hasConnection = connections.some((c) => c.status !== "disconnected");
 
+  // Coach surfaces: today's note for the briefing + pending-item badge count.
+  // Degrades gracefully when the coach tables haven't been migrated yet.
+  const coach = await loadCoachSurfaces(
+    user.id,
+    calendarToday,
+    briefing?.day ?? null,
+  );
+
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-hidden">
       <TopBar email={user.email} />
@@ -102,6 +144,7 @@ export default async function DashboardPage() {
           briefing={briefing}
           series={derivedSeries}
           calendarToday={calendarToday}
+          coachNote={coach.note}
         />
 
         <div className="flex items-center gap-3 pt-1">
@@ -137,6 +180,7 @@ export default async function DashboardPage() {
         </div>
       </main>
       <AutoSync enabled={hasConnection} />
+      <CoachChat pendingCount={coach.badge} />
     </div>
   );
 }

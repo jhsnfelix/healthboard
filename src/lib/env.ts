@@ -42,6 +42,10 @@ const serverSchema = z.object({
   STRAVA_CLIENT_SECRET: z.string().optional(),
   WITHINGS_CLIENT_ID: z.string().optional(),
   WITHINGS_CLIENT_SECRET: z.string().optional(),
+
+  // AI Coach (v3). Optional: without it the coach degrades to deterministic
+  // behavior (no LLM calls) and the rest of the app is unaffected.
+  OPENAI_API_KEY: z.string().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;

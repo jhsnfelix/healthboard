@@ -6,7 +6,11 @@ import {
   Sparkles,
   TrendingDown,
 } from "lucide-react";
-import type { DerivedDailyRow, DerivedFlag } from "@/lib/db/types";
+import type {
+  DerivedDailyRow,
+  DerivedFlag,
+  EvidenceTier,
+} from "@/lib/db/types";
 import type { DerivedSeriesPoint } from "@/lib/queries/dashboard";
 import { RecoveryGauge } from "@/components/recovery-gauge";
 import { LoadRecoveryChart } from "@/components/load-recovery-chart";
@@ -137,11 +141,14 @@ export function DailyBriefing({
   briefing,
   series,
   calendarToday,
+  coachNote,
 }: {
   briefing: DerivedDailyRow | null;
   series: DerivedSeriesPoint[];
   /** UTC calendar date `YYYY-MM-DD` for "is this briefing for today?" */
   calendarToday?: string;
+  /** Short generated coach's note for the briefing day, if any. */
+  coachNote?: { note: string | null; evidence_tier: EvidenceTier | null } | null;
 }) {
   if (!briefing) {
     return (
@@ -196,6 +203,25 @@ export function DailyBriefing({
           ) : null}
         </div>
       </header>
+
+      {coachNote?.note ? (
+        <div className="flex min-w-0 items-start gap-2.5 rounded-lg border border-accent/25 bg-accent/[0.06] p-3 sm:p-3.5">
+          <Sparkles size={14} className="mt-0.5 shrink-0 text-accent" />
+          <div className="min-w-0">
+            <div className="mb-0.5 flex items-center gap-2">
+              <span className="text-[10px] uppercase tracking-widest text-accent">
+                Coach&apos;s note
+              </span>
+              {coachNote.evidence_tier ? (
+                <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-text-dim">
+                  {coachNote.evidence_tier}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-sm text-text-dim">{coachNote.note}</p>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
         <StatVsBaseline

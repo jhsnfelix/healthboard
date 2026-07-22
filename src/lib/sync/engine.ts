@@ -15,7 +15,11 @@ import {
   type UpsertCount,
 } from "@/lib/normalized/store";
 import { applyDedup } from "@/lib/normalized/dedup-apply";
+import { rebuildActivityGroups } from "@/lib/coach/groups";
+import { enqueueProactivePrompts } from "@/lib/coach/prompting";
+import { invalidateContext } from "@/lib/coach/context";
 import { computeDerived } from "@/lib/derived/compute";
+import { generateDailyCoachNote } from "@/lib/coach/note";
 import { ProviderAuthError } from "@/lib/providers/http";
 import { isSource, type Source } from "@/lib/normalized/types";
 import type { SyncContext } from "@/lib/providers/types";
@@ -162,11 +166,24 @@ export async function syncUser(
   const duplicatesUpdated =
     reports.length > 0 ? await applyDedup(userId) : 0;
 
+  // Rebuild the coach's deduped session groups so the same workout logged by two
+  // devices counts once. Non-fatal: raw + dedup data is already saved.
+  if (reports.length > 0) {
+    try {
+      invalidateContext(userId);
+      await rebuildActivityGroups(userId);
+      await enqueueProactivePrompts(userId);
+    } catch (err) {
+      console.error(`[sync:${userId}] coach group rebuild failed:`, err);
+    }
+  }
+
   // Recompute the cross-source derived layer once, after all sources land.
   // A failure here must not fail the sync — the raw data is already saved.
   if (reports.length > 0) {
     try {
       await computeDerived(userId);
+      await generateDailyCoachNote(userId);
     } catch (err) {
       console.error(`[sync:${userId}] derived compute failed:`, err);
     }
