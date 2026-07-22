@@ -6,6 +6,8 @@ import {
   MessageCircle,
   Send,
   Sparkles,
+  ThumbsDown,
+  ThumbsUp,
   X,
 } from "lucide-react";
 import type {
@@ -19,7 +21,8 @@ import type {
  * Advisory coach surface: a floating bubble that opens a chat panel. It answers
  * proactive prompts (tap an RPE or reply in text), streams the coaching Q&A, and
  * renders plan proposals with Approve / Reject — the only place plan changes are
- * ever applied, and only on explicit user action.
+ * ever applied, and only on explicit user action. Assistant answers can be rated
+ * up/down; that signal feeds future coaching turns.
  */
 
 interface TurnMeta {
@@ -28,6 +31,8 @@ interface TurnMeta {
   confidence?: number;
   refusal?: string | null;
 }
+
+type Rating = 1 | -1;
 
 const RPE_SCALE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -46,16 +51,24 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
   const [messages, setMessages] = useState<CoachChatMessageRow[]>([]);
   const [prompts, setPrompts] = useState<CoachPromptRow[]>([]);
   const [proposals, setProposals] = useState<PlanProposalRow[]>([]);
+  const [feedback, setFeedback] = useState<Record<string, Rating>>({});
   const [badge, setBadge] = useState(pendingCount);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const taRef = useRef<HTMLTextAreaElement>(null);
 
   const loadState = useCallback(async () => {
     const res = await fetch("/api/coach/state").then((r) => (r.ok ? r.json() : null));
     if (!res) return;
-    setMessages(res.history ?? []);
+    const history: CoachChatMessageRow[] = res.history ?? [];
+    setMessages(history);
     setPrompts(res.prompts ?? []);
     setProposals(res.proposals ?? []);
     setBadge((res.prompts?.length ?? 0) + (res.proposals?.length ?? 0));
+    const fb: Record<string, Rating> = {};
+    for (const m of history) {
+      if (m.feedback === 1 || m.feedback === -1) fb[m.id] = m.feedback;
+    }
+    setFeedback(fb);
     setLoaded(true);
   }, []);
 
@@ -66,23 +79,23 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
 
   useEffect(() => {
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, open, prompts, proposals]);
+  }, [messages, open, prompts, proposals, sending]);
+
+  const autosize = useCallback(() => {
+    const el = taRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, []);
 
   const send = useCallback(
     async (text: string) => {
       const trimmed = text.trim();
       if (!trimmed || sending) return;
       setSending(true);
-      const optimistic: CoachChatMessageRow = {
-        id: `tmp-${Date.now()}`,
-        user_id: "",
-        role: "user",
-        content: trimmed,
-        turn: null,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((m) => [...m, optimistic]);
+      setMessages((m) => [...m, localMsg("user", trimmed)]);
       setInput("");
+      requestAnimationFrame(autosize);
       try {
         const res = await fetch("/api/coach/chat", {
           method: "POST",
@@ -91,41 +104,53 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
         });
         const data = await res.json();
         if (!res.ok) {
-          setMessages((m) => [...m, assistantMsg(data.error ?? "Something went wrong.")]);
+          setMessages((m) => [...m, localMsg("assistant", data.error ?? "Something went wrong.")]);
         } else {
-          setMessages((m) => [...m, assistantMsg(renderTurn(data.turn), data.turn)]);
+          setMessages((m) => [
+            ...m,
+            {
+              ...localMsg("assistant", renderTurn(data.turn), data.turn),
+              id: data.messageId ?? localId(),
+            },
+          ]);
           if (Array.isArray(data.proposals) && data.proposals.length > 0) {
             setProposals((p) => [...data.proposals, ...p]);
           }
         }
       } catch {
-        setMessages((m) => [...m, assistantMsg("Network error — try again.")]);
+        setMessages((m) => [...m, localMsg("assistant", "Network error — try again.")]);
       } finally {
         setSending(false);
       }
     },
-    [sending],
+    [sending, autosize],
   );
 
-  const logRpe = useCallback(
-    async (prompt: CoachPromptRow, rpe: number) => {
-      setPrompts((p) => p.filter((x) => x.id !== prompt.id));
-      await fetch("/api/coach/log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          activity_group_id: prompt.activity_group_id,
-          source: "taps",
-          rpe,
-        }),
-      }).catch(() => {});
-      setMessages((m) => [
-        ...m,
-        assistantMsg(`Logged RPE ${rpe} — thanks, that sharpens my read.`),
-      ]);
-    },
-    [],
-  );
+  const rate = useCallback(async (messageId: string, rating: Rating) => {
+    setFeedback((f) => ({ ...f, [messageId]: rating }));
+    await fetch("/api/coach/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId, rating: rating === 1 ? "up" : "down" }),
+    }).catch(() => {});
+  }, []);
+
+  const logRpe = useCallback(async (prompt: CoachPromptRow, rpe: number) => {
+    setPrompts((p) => p.filter((x) => x.id !== prompt.id));
+    await fetch("/api/coach/log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        activity_group_id: prompt.activity_group_id,
+        source: "taps",
+        rpe,
+      }),
+    }).catch(() => {});
+    setMessages((m) => [
+      ...m,
+      localMsg("assistant", `Logged RPE ${rpe} — thanks, that sharpens my read.`),
+    ]);
+  }, []);
 
   const dismissPrompt = useCallback(async (prompt: CoachPromptRow) => {
     setPrompts((p) => p.filter((x) => x.id !== prompt.id));
@@ -143,113 +168,140 @@ export function CoachChat({ pendingCount = 0 }: { pendingCount?: number }) {
         method: "POST",
       }).catch(() => null);
       if (decision === "approve" && res?.ok) {
-        setMessages((m) => [...m, assistantMsg("Plan updated. You can roll it back anytime.")]);
+        setMessages((m) => [...m, localMsg("assistant", "Plan updated. You can roll it back anytime.")]);
         router.refresh();
       }
     },
     [router],
   );
 
+  if (!open) {
+    return (
+      <button
+        onClick={openPanel}
+        aria-label="Open coach"
+        className="fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-panel text-accent shadow-lg transition hover:border-accent hover:text-accent pb-[env(safe-area-inset-bottom)]"
+      >
+        <MessageCircle size={20} />
+        {badge > 0 ? (
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-bg">
+            {badge}
+          </span>
+        ) : null}
+      </button>
+    );
+  }
+
   return (
-    <>
-      {!open ? (
+    <div className="fixed inset-x-0 bottom-0 z-40 flex h-[88dvh] max-h-[88dvh] flex-col overflow-hidden rounded-t-2xl border border-border-strong bg-panel shadow-2xl fade-in sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(760px,calc(100dvh-2rem))] sm:max-h-[calc(100dvh-2rem)] sm:w-[min(440px,calc(100vw-2rem))] sm:rounded-2xl">
+      <header className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Sparkles size={15} className="text-accent" />
+          <span className="text-sm font-medium text-text">Coach</span>
+          <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-faint">
+            advisory
+          </span>
+        </div>
         <button
-          onClick={openPanel}
-          aria-label="Open coach"
-          className="fixed bottom-4 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full border border-border-strong bg-panel text-accent shadow-lg transition hover:border-accent hover:text-accent pb-[env(safe-area-inset-bottom)]"
+          onClick={() => setOpen(false)}
+          aria-label="Close coach"
+          className="text-text-faint transition hover:text-text"
         >
-          <MessageCircle size={20} />
-          {badge > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-semibold text-bg">
-              {badge}
-            </span>
-          ) : null}
+          <X size={18} />
         </button>
-      ) : (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex max-h-[85vh] flex-col rounded-t-2xl border border-border-strong bg-panel shadow-2xl fade-in sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[600px] sm:max-h-[85vh] sm:w-[400px] sm:rounded-2xl">
-          <header className="flex items-center justify-between border-b border-border px-4 py-3">
-            <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-accent" />
-              <span className="text-sm font-medium text-text">Coach</span>
-              <span className="rounded bg-panel-2 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-text-faint">
-                advisory
-              </span>
-            </div>
-            <button
-              onClick={() => setOpen(false)}
-              aria-label="Close coach"
-              className="text-text-faint transition hover:text-text"
-            >
-              <X size={18} />
-            </button>
-          </header>
+      </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            {messages.length === 0 && prompts.length === 0 && proposals.length === 0 ? (
-              <p className="mt-8 text-center text-sm text-text-dim">
-                Ask about today&apos;s training, how a session should look given
-                your recovery, or log how a workout felt.
-              </p>
-            ) : null}
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
+      >
+        {messages.length === 0 && prompts.length === 0 && proposals.length === 0 ? (
+          <p className="mt-8 text-center text-sm text-text-dim">
+            Ask about today&apos;s training, how a session should look given your
+            recovery, or log how a workout felt.
+          </p>
+        ) : null}
 
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} />
-            ))}
+        {messages.map((m) => (
+          <MessageBubble
+            key={m.id}
+            message={m}
+            rating={feedback[m.id]}
+            onRate={rate}
+          />
+        ))}
 
-            {proposals.map((p) => (
-              <ProposalCard
-                key={p.id}
-                proposal={p}
-                onDecide={decideProposal}
-              />
-            ))}
+        {sending ? <TypingIndicator /> : null}
 
-            {prompts.map((p) => (
-              <PromptCard
-                key={p.id}
-                prompt={p}
-                onRpe={logRpe}
-                onDismiss={dismissPrompt}
-                onText={(text) => send(text)}
-              />
-            ))}
-          </div>
+        {proposals.map((p) => (
+          <ProposalCard key={p.id} proposal={p} onDecide={decideProposal} />
+        ))}
 
-          <form
-            onSubmit={(e) => {
+        {prompts.map((p) => (
+          <PromptCard
+            key={p.id}
+            prompt={p}
+            onRpe={logRpe}
+            onDismiss={dismissPrompt}
+            onText={(text) => send(text)}
+          />
+        ))}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(input);
+        }}
+        className="flex shrink-0 items-end gap-2 border-t border-border p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      >
+        <textarea
+          ref={taRef}
+          value={input}
+          rows={2}
+          onChange={(e) => {
+            setInput(e.target.value);
+            autosize();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void send(input);
-            }}
-            className="flex items-center gap-2 border-t border-border p-3"
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Message your coach…"
-              className="min-w-0 flex-1 rounded-lg border border-border bg-panel-2 px-3 py-2 text-sm text-text outline-none placeholder:text-text-faint focus:border-accent"
-            />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              aria-label="Send"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-bg transition disabled:opacity-40"
-            >
-              <Send size={16} />
-            </button>
-          </form>
-        </div>
-      )}
-    </>
+            }
+          }}
+          placeholder="Message your coach…"
+          className="max-h-40 min-h-[52px] min-w-0 flex-1 resize-none rounded-lg border border-border bg-panel-2 px-3 py-2 text-sm leading-relaxed text-text outline-none placeholder:text-text-faint focus:border-accent"
+        />
+        <button
+          type="submit"
+          disabled={sending || !input.trim()}
+          aria-label="Send"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-bg transition disabled:opacity-40"
+        >
+          <Send size={16} />
+        </button>
+      </form>
+    </div>
   );
 }
 
-function MessageBubble({ message }: { message: CoachChatMessageRow }) {
+function MessageBubble({
+  message,
+  rating,
+  onRate,
+}: {
+  message: CoachChatMessageRow;
+  rating?: Rating;
+  onRate: (id: string, r: Rating) => void;
+}) {
   const isUser = message.role === "user";
   const turn = (message.turn ?? null) as TurnMeta | null;
+  const persisted = !message.id.startsWith("tmp-");
+
   return (
-    <div className={isUser ? "flex justify-end" : "flex justify-start"}>
+    <div className={isUser ? "flex flex-col items-end" : "flex flex-col items-start"}>
       <div
-        className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
+        className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm leading-relaxed ${
           isUser
             ? "rounded-br-sm bg-accent/15 text-text"
             : "rounded-bl-sm bg-panel-2 text-text-dim"
@@ -267,6 +319,46 @@ function MessageBubble({ message }: { message: CoachChatMessageRow }) {
             ) : null}
           </div>
         ) : null}
+      </div>
+
+      {!isUser && persisted ? (
+        <div className="mt-1 flex items-center gap-1.5 pl-1">
+          <span className="text-[10px] text-text-faint">How did the agent answer?</span>
+          <button
+            onClick={() => onRate(message.id, 1)}
+            aria-label="Good answer"
+            className={`rounded p-1 transition hover:text-good ${
+              rating === 1 ? "text-good" : "text-text-faint"
+            }`}
+          >
+            <ThumbsUp size={13} />
+          </button>
+          <button
+            onClick={() => onRate(message.id, -1)}
+            aria-label="Bad answer"
+            className={`rounded p-1 transition hover:text-bad ${
+              rating === -1 ? "text-bad" : "text-text-faint"
+            }`}
+          >
+            <ThumbsDown size={13} />
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function TypingIndicator() {
+  return (
+    <div className="flex justify-start">
+      <div className="flex items-center gap-1 rounded-2xl rounded-bl-sm bg-panel-2 px-3 py-2.5">
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="h-1.5 w-1.5 animate-bounce rounded-full bg-text-faint"
+            style={{ animationDelay: `${i * 150}ms` }}
+          />
+        ))}
       </div>
     </div>
   );
@@ -300,8 +392,7 @@ function ProposalCard({
         <ul className="mt-2 space-y-1">
           {proposal.changes.map((c, i) => (
             <li key={i} className="text-xs text-text-dim">
-              <span className="font-mono text-text-faint">{c.day}</span>{" "}
-              {c.action}
+              <span className="font-mono text-text-faint">{c.day}</span> {c.action}
               {c.session
                 ? ` → ${c.session.sport_family}/${c.session.intensity}${
                     c.session.duration_min ? ` ${c.session.duration_min}min` : ""
@@ -389,13 +480,22 @@ function PromptCard({
   );
 }
 
-function assistantMsg(content: string, turn: unknown = null): CoachChatMessageRow {
+function localId(): string {
+  return `tmp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function localMsg(
+  role: "user" | "assistant",
+  content: string,
+  turn: unknown = null,
+): CoachChatMessageRow {
   return {
-    id: `tmp-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    id: localId(),
     user_id: "",
-    role: "assistant",
+    role,
     content,
     turn,
+    feedback: null,
     created_at: new Date().toISOString(),
   };
 }

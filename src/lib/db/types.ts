@@ -307,6 +307,8 @@ export type CoachChatMessageRow = {
   role: "user" | "assistant" | "system";
   content: string;
   turn: unknown;
+  /** Athlete rating of an assistant turn: 1 = up, -1 = down, null = none. */
+  feedback: number | null;
   created_at: string;
 };
 

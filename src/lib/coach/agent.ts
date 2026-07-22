@@ -36,6 +36,7 @@ export async function runCoachTurn(
   userMessage: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
   rollingSummary: string | null = null,
+  feedbackHint: string | null = null,
 ): Promise<CoachTurnResult> {
   const client = getOpenAI();
   const context = await assembleContext(userId);
@@ -53,6 +54,9 @@ export async function runCoachTurn(
             content: `ATHLETE PROFILE (from earlier conversation): ${rollingSummary}`,
           },
         ]
+      : []),
+    ...(feedbackHint
+      ? [{ role: "system" as const, content: feedbackHint }]
       : []),
     ...history.map((h) => ({ role: h.role, content: h.content })),
     { role: "user", content: userMessage },

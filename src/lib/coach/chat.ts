@@ -58,15 +58,17 @@ export async function handleChatMessage(
     return { turn, proposals: [], messageId: id };
   }
 
-  const [history, rollingSummary] = await Promise.all([
+  const [history, rollingSummary, feedbackHint] = await Promise.all([
     recentHistory(userId),
     getRollingSummary(userId),
+    buildFeedbackHint(userId),
   ]);
   const { turn, proposals } = await runCoachTurn(
     userId,
     message,
     history,
     rollingSummary,
+    feedbackHint,
   );
 
   // Persist grounded proposals for user approval.
@@ -94,6 +96,45 @@ export async function handleChatMessage(
   await maybeUpdateRollingSummary(userId).catch(() => {});
 
   return { turn, proposals: savedProposals, messageId: id };
+}
+
+/**
+ * Turn the athlete's thumbs up/down history into a short guidance hint. This is
+ * how feedback "trains" the coach turn-to-turn: recent down-votes push it toward
+ * concrete, data-grounded specificity; the last down-voted answer is quoted so
+ * the model can avoid repeating that style. Resilient to a pre-0009 database.
+ */
+async function buildFeedbackHint(userId: string): Promise<string | null> {
+  const db = getAdminDb();
+  const { data, error } = await db
+    .from("coach_chat_message")
+    .select("content, feedback, created_at")
+    .eq("user_id", userId)
+    .eq("role", "assistant")
+    .not("feedback", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error || !data || data.length === 0) return null;
+
+  const up = data.filter((m) => m.feedback === 1).length;
+  const down = data.filter((m) => m.feedback === -1).length;
+  const lastDown = data.find((m) => m.feedback === -1);
+  const lastUp = data.find((m) => m.feedback === 1);
+
+  const parts = [
+    `FEEDBACK SIGNAL: the athlete has rated your recent answers (${up} 👍, ${down} 👎).`,
+  ];
+  if (lastDown) {
+    parts.push(
+      `They were NOT satisfied with an answer that started: "${lastDown.content.slice(0, 200)}". Avoid that style — be more specific, concise, and explicitly tie advice to their numbers.`,
+    );
+  }
+  if (lastUp) {
+    parts.push(
+      `They liked an answer like: "${lastUp.content.slice(0, 160)}". Keep that style.`,
+    );
+  }
+  return parts.join(" ");
 }
 
 async function recentHistory(
