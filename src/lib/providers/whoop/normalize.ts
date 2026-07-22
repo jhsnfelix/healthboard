@@ -50,15 +50,20 @@ function zonesToHr(
 /**
  * Assemble one WHOOP day from its cycle (strain) plus the linked recovery
  * (HRV/RHR/recovery) and sleep (stages) records. Any of the three may be
- * missing or pending; missing metrics stay null. The calendar day is derived
- * from the cycle start in its local timezone.
+ * missing or pending; missing metrics stay null.
+ *
+ * Calendar day = wake day (sleep.end), matching how the WHOOP app labels
+ * "today's recovery". Dating by cycle.start (sleep onset) collapses last
+ * night's open cycle onto yesterday's row and drops today's score.
  */
 export function normalizeWhoopDaily(
   cycle: WhoopCycle,
   recovery: WhoopRecovery | undefined,
   sleep: WhoopSleep | undefined,
 ): DailySummary {
-  const tzOffset = offsetStringToMinutes(cycle.timezone_offset);
+  const tzOffset = offsetStringToMinutes(
+    sleep?.timezone_offset ?? cycle.timezone_offset,
+  );
   const stages = sleep?.score?.stage_summary ?? null;
   const rScore = recovery?.score ?? null;
 
@@ -67,9 +72,12 @@ export function normalizeWhoopDaily(
     pending(recovery?.score_state) ||
     pending(sleep?.score_state);
 
+  // Prefer wake time; fall back to cycle start only when sleep hasn't ended yet.
+  const dateAnchor = sleep?.end ?? cycle.start;
+
   return {
     source: "whoop",
-    date: localDate(cycle.start, tzOffset),
+    date: localDate(dateAnchor, tzOffset),
     recoveryScore: clampScore(rScore?.recovery_score ?? null),
     hrvMs: rScore?.hrv_rmssd_milli ?? null,
     restingHr: rScore?.resting_heart_rate ?? null,
