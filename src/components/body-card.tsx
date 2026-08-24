@@ -1,8 +1,13 @@
 import { ArrowDownRight, ArrowUpRight, Scale } from "lucide-react";
-import type { BodySnapshot, BodyTrendPoint } from "@/lib/queries/dashboard";
+import type {
+  BodySnapshot,
+  BodyTrendPoint,
+  CircumferencePoint,
+} from "@/lib/queries/dashboard";
 import { SourceBadge } from "@/components/source-badge";
 import { Metric } from "@/components/metric";
-import { BodyTrendChart } from "@/components/body-trend-chart";
+import { BodyCompositionPanel } from "@/components/body-composition-panel";
+import { LogBodyButton } from "@/components/log-body-sheet";
 import { fmtNum, relativeTime } from "@/lib/format";
 
 function kg(v: number | null): string {
@@ -42,9 +47,11 @@ function WeightDelta({
 export function BodyCard({
   snapshot,
   trend,
+  circumference,
 }: {
   snapshot: BodySnapshot;
   trend: BodyTrendPoint[];
+  circumference: CircumferencePoint[];
 }) {
   const { latest, previous } = snapshot;
 
@@ -64,76 +71,66 @@ export function BodyCard({
             </span>
           ) : null}
           <SourceBadge source="withings" size="xs" />
+          <LogBodyButton />
         </div>
       </header>
 
       {!latest ? (
         <p className="py-10 text-center text-sm text-text-dim">
-          No body data yet. Connect Withings and sync to see weight and body
-          composition.
+          No body data yet. Connect Withings and sync, or tap{" "}
+          <span className="text-text">Log</span> to enter a weigh-in and tape
+          measurements by hand.
         </p>
       ) : (
-        <div className="grid min-w-0 gap-5 lg:grid-cols-2">
-          <div className="space-y-4">
-            <div className="flex flex-col gap-1 rounded-lg border border-border bg-panel-2 p-4">
-              <span className="text-[11px] uppercase tracking-wide text-text-faint">
-                Weight
-              </span>
-              <div className="flex items-baseline gap-2">
-                <span className="tnum font-mono text-3xl font-semibold leading-none text-text sm:text-4xl">
-                  {kg(latest.weight_kg)}
-                  <span className="ml-1 text-base font-normal text-text-dim">
-                    kg
-                  </span>
+        <div className="min-w-0 space-y-5">
+          <div className="flex flex-col gap-1 rounded-lg border border-border bg-panel-2 p-4">
+            <span className="text-[11px] uppercase tracking-wide text-text-faint">
+              Weight
+            </span>
+            <div className="flex items-baseline gap-2">
+              <span className="tnum font-mono text-3xl font-semibold leading-none text-text sm:text-4xl">
+                {kg(latest.weight_kg)}
+                <span className="ml-1 text-base font-normal text-text-dim">
+                  kg
                 </span>
-              </div>
-              <WeightDelta
-                latest={latest.weight_kg}
-                previous={previous?.weight_kg ?? null}
-              />
+              </span>
             </div>
+            <WeightDelta
+              latest={latest.weight_kg}
+              previous={previous?.weight_kg ?? null}
+            />
+          </div>
 
-            <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-border bg-panel-2 p-3 sm:gap-x-4 sm:p-4">
-              <Metric
-                label="Body fat"
-                value={
-                  latest.fat_ratio_pct != null ? kg(latest.fat_ratio_pct) : "—"
-                }
-                unit="%"
-              />
-              <Metric
-                label="Fat mass"
-                value={kg(latest.fat_mass_kg)}
-                unit="kg"
-              />
-              <Metric
-                label="Muscle"
-                value={kg(latest.muscle_mass_kg)}
-                unit="kg"
-              />
-              <Metric
-                label="Lean mass"
-                value={kg(latest.fat_free_mass_kg)}
-                unit="kg"
-              />
-              <Metric label="Water" value={kg(latest.hydration_kg)} unit="kg" />
-              <Metric label="Bone" value={kg(latest.bone_mass_kg)} unit="kg" />
-              <Metric
-                label="Visceral fat"
-                value={fmtNum(latest.visceral_fat, 1)}
-              />
-              <Metric
-                label="BMR"
-                value={
-                  latest.bmr_kcal != null ? fmtNum(latest.bmr_kcal, 0) : "—"
-                }
-                unit="kcal"
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-lg border border-border bg-panel-2 p-3 sm:grid-cols-4 sm:gap-x-4 sm:p-4">
+            <Metric
+              label="Body fat"
+              value={
+                latest.fat_ratio_pct != null ? kg(latest.fat_ratio_pct) : "—"
+              }
+              unit="%"
+            />
+            <Metric label="Fat mass" value={kg(latest.fat_mass_kg)} unit="kg" />
+            <Metric label="Muscle" value={kg(latest.muscle_mass_kg)} unit="kg" />
+            <Metric
+              label="Lean mass"
+              value={kg(latest.fat_free_mass_kg)}
+              unit="kg"
+            />
+            <Metric label="Water" value={kg(latest.hydration_kg)} unit="kg" />
+            <Metric label="Bone" value={kg(latest.bone_mass_kg)} unit="kg" />
+            <Metric
+              label="Visceral fat"
+              value={fmtNum(latest.visceral_fat, 1)}
+            />
+            <Metric
+              label="BMR"
+              value={latest.bmr_kcal != null ? fmtNum(latest.bmr_kcal, 0) : "—"}
+              unit="kcal"
+            />
           </div>
 
           <div className="min-w-0 rounded-lg border border-border bg-panel-2 p-3 sm:p-4">
-            <BodyTrendChart points={trend} />
+            <BodyCompositionPanel body={trend} circumference={circumference} />
           </div>
         </div>
       )}

@@ -12,6 +12,7 @@ import type {
 import type {
   BodySnapshot,
   BodyTrendPoint,
+  CircumferencePoint,
   ConnectionView,
   DerivedSeriesPoint,
   PromptContext,
@@ -31,9 +32,11 @@ import { CoachChat } from "@/components/coach-chat";
 import { LogSessionSheet } from "@/components/log-session-sheet";
 import { PlanTab } from "@/components/shell/plan-tab";
 import { YouTab } from "@/components/shell/you-tab";
+import { NotificationsTab } from "@/components/shell/notifications-tab";
 import { BottomTabBar, type TabId } from "@/components/shell/bottom-tab-bar";
 import { CoachFab } from "@/components/shell/coach-fab";
 import { useCoachOpenListener } from "@/components/coach-open";
+import type { PendingPromptView } from "@/lib/coach/prompting";
 
 export interface ShellData {
   email?: string | null;
@@ -52,12 +55,15 @@ export interface ShellData {
   showBody: boolean;
   bodySnapshot: BodySnapshot;
   bodyTrend: BodyTrendPoint[];
+  bodyCircumference: CircumferencePoint[];
   trends: TrendPoint[];
   activities: ActivityRow[];
   recentDays: RecentDay[];
   planVersion: TrainingPlanVersionRow | null;
   latestBody: BodyMeasurementRow | null;
   logContext: PromptContext | null;
+  notifications: PendingPromptView[];
+  notificationCount: number;
   pendingCount: number;
   hasConnection: boolean;
 }
@@ -75,7 +81,7 @@ export function DashboardShell(data: ShellData) {
   const [tab, setTab] = useState<TabId>("today");
   const [coachOpen, setCoachOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
-  const autoOpenedFor = useRef<string | null>(null);
+  const [autoOpenDone, setAutoOpenDone] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
     data.connections.some(
       (c) =>
@@ -111,18 +117,16 @@ export function DashboardShell(data: ShellData) {
   const openCoachPanel = useCallback(() => setCoachOpen(true), []);
   useCoachOpenListener(openCoachPanel);
 
-  // Auto-open the log sheet once when a fresh "feel" prompt arrives.
+  // Auto-open the log sheet at most once per app open, and only for a genuinely
+  // fresh session (the server only sends logContext when it's <3h old). This
+  // "adjust state during render" latch runs exactly once and persists across
+  // router.refresh(), so answering/skipping never chains into the next popup —
+  // the rest of the backlog lives in the Inbox tab.
   const logCtx = data.logContext;
-  useEffect(() => {
-    if (
-      logCtx &&
-      logCtx.kind === "feel" &&
-      autoOpenedFor.current !== logCtx.promptId
-    ) {
-      autoOpenedFor.current = logCtx.promptId;
-      setLogOpen(true);
-    }
-  }, [logCtx]);
+  if (!autoOpenDone && logCtx && logCtx.kind === "feel") {
+    setAutoOpenDone(true);
+    setLogOpen(true);
+  }
 
   return (
     <div className="relative mx-auto min-h-screen w-full max-w-[480px] px-4 pb-28 pt-3">
@@ -156,7 +160,11 @@ export function DashboardShell(data: ShellData) {
           <TrendCharts points={data.trends} />
           {data.showBody ? (
             <>
-              <BodyCard snapshot={data.bodySnapshot} trend={data.bodyTrend} />
+              <BodyCard
+                snapshot={data.bodySnapshot}
+                trend={data.bodyTrend}
+                circumference={data.bodyCircumference}
+              />
               <div className="min-w-0 rounded-card border border-line bg-surface p-4">
                 <BodyVolumeChart points={data.derivedSeries} />
               </div>
@@ -164,6 +172,10 @@ export function DashboardShell(data: ShellData) {
           ) : null}
           <HistoryRail days={data.recentDays} />
         </div>
+      ) : null}
+
+      {tab === "notifications" ? (
+        <NotificationsTab items={data.notifications} />
       ) : null}
 
       {tab === "plan" ? <PlanTab version={data.planVersion} /> : null}
@@ -183,7 +195,11 @@ export function DashboardShell(data: ShellData) {
             count={data.pendingCount}
             onClick={() => setCoachOpen(true)}
           />
-          <BottomTabBar active={tab} onChange={setTab} />
+          <BottomTabBar
+            active={tab}
+            onChange={setTab}
+            badges={{ notifications: data.notificationCount }}
+          />
         </div>
       </div>
 

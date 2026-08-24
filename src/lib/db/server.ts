@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { clientEnv, serverEnv } from "@/lib/env";
+import { AUTH_COOKIE_OPTIONS } from "@/lib/db/cookies";
 import type { Database } from "@/lib/db/types";
 
 export type Db = SupabaseClient<Database>;
@@ -18,6 +19,7 @@ export async function getServerDb(): Promise<Db> {
     clientEnv.NEXT_PUBLIC_SUPABASE_URL!,
     clientEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: AUTH_COOKIE_OPTIONS,
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll: (toSet) => {

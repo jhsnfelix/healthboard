@@ -109,10 +109,32 @@ export type BodyMeasurementRow = {
   visceral_fat: number | null;
   bmr_kcal: number | null;
   metabolic_age: number | null;
+  muscle_ratio_pct: number | null;
   height_m: number | null;
   pulse_bpm: number | null;
+  note: string | null;
   tz_offset_minutes: number | null;
   raw_payload: unknown;
+  created_at: string;
+  updated_at: string;
+}
+
+export type BodyCircumferenceRow = {
+  id: string;
+  user_id: string;
+  source: string;
+  source_id: string;
+  measured_at: string;
+  waist_cm: number | null;
+  chest_cm: number | null;
+  hips_cm: number | null;
+  neck_cm: number | null;
+  left_arm_cm: number | null;
+  right_arm_cm: number | null;
+  left_thigh_cm: number | null;
+  right_thigh_cm: number | null;
+  tz_offset_minutes: number | null;
+  note: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -218,7 +240,7 @@ export type CoachPromptRow = {
   id: string;
   user_id: string;
   activity_group_id: string;
-  status: "pending" | "answered" | "dismissed" | "skipped";
+  status: "pending" | "answered" | "dismissed" | "skipped" | "expired";
   kind: "feel" | "one_or_two";
   question: string;
   created_at: string;
@@ -342,6 +364,7 @@ export interface Database {
       daily_summary: Mutable<DailySummaryRow>;
       activity: Mutable<ActivityRow>;
       body_measurement: Mutable<BodyMeasurementRow>;
+      body_circumference: Mutable<BodyCircumferenceRow>;
       derived_daily: Mutable<DerivedDailyRow>;
       user_settings: Mutable<UserSettingsRow>;
       activity_group: Mutable<ActivityGroupRow>;

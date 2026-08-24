@@ -13,10 +13,25 @@ import type { ActivityGroupRow, CoachPromptRow } from "@/lib/db/types";
  *   - Exactly one prompt per group (DB unique + prompted_at guard).
  *   - Skip groups the user already logged.
  *   - Only recent, finished sessions (no future/ongoing, nothing ancient).
- *   - Stay within max_prompts_per_day; don't enqueue during quiet hours.
+ *   - Stay within the per-day capture cap; don't enqueue during quiet hours.
  *   - Low dedup confidence → ask "one session or two?" instead of feel/RPE.
+ *
+ * Prompts land in the Notifications inbox rather than a chain of popups, so the
+ * window is wide enough to catch up after days away and the daily cap governs
+ * how much can be captured in one go (not how much interrupts you — that's
+ * decided at display time by session freshness).
  */
-const RECENT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const RECENT_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Max prompts captured into the inbox per local day. Higher than the old
+ * popup-era default because a silent inbox can hold a backlog without spamming;
+ * the auto-open sheet is separately limited to genuinely fresh sessions.
+ */
+const ENQUEUE_DAILY_CAP = 25;
+
+/** Pending prompts older than this age out to `expired` (inbox stays bounded). */
+const PROMPT_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 
 export async function enqueueProactivePrompts(userId: string): Promise<number> {
   const db = getAdminDb();
@@ -61,7 +76,7 @@ export async function enqueueProactivePrompts(userId: string): Promise<number> {
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .gte("created_at", dayStartUtc);
-  let budget = settings.max_prompts_per_day - (count ?? 0);
+  let budget = ENQUEUE_DAILY_CAP - (count ?? 0);
   if (budget <= 0) return 0;
 
   let created = 0;
@@ -117,6 +132,75 @@ export async function getPendingPrompts(
     .order("created_at", { ascending: false });
   if (error) throw new Error(`getPendingPrompts: ${error.message}`);
   return data ?? [];
+}
+
+/** A pending prompt joined with its activity group's timing/sport, for the
+ * Notifications inbox and the auto-open freshness check. */
+export interface PendingPromptView {
+  id: string;
+  activityGroupId: string;
+  kind: CoachPromptRow["kind"];
+  question: string;
+  createdAt: string;
+  startTime: string | null;
+  endTime: string | null;
+  sportType: string | null;
+  sportFamily: string | null;
+}
+
+/**
+ * Pending prompts with their activity group's start/end/sport attached. Uses a
+ * second query + in-memory join (matching getPromptContext) rather than a
+ * nested select, since the hand-authored DB types don't model relationships.
+ */
+export async function getPendingPromptsWithContext(
+  userId: string,
+): Promise<PendingPromptView[]> {
+  const prompts = await getPendingPrompts(userId);
+  if (prompts.length === 0) return [];
+
+  const db = getAdminDb();
+  const groupIds = [...new Set(prompts.map((p) => p.activity_group_id))];
+  const { data: groups, error } = await db
+    .from("activity_group")
+    .select("id, start_time, end_time, sport_type, sport_family")
+    .in("id", groupIds);
+  if (error) throw new Error(`getPendingPromptsWithContext: ${error.message}`);
+  const byId = new Map((groups ?? []).map((g) => [g.id, g]));
+
+  return prompts.map((p) => {
+    const g = byId.get(p.activity_group_id);
+    return {
+      id: p.id,
+      activityGroupId: p.activity_group_id,
+      kind: p.kind,
+      question: p.question,
+      createdAt: p.created_at,
+      startTime: g?.start_time ?? null,
+      endTime: g?.end_time ?? null,
+      sportType: g?.sport_type ?? null,
+      sportFamily: g?.sport_family ?? null,
+    };
+  });
+}
+
+/**
+ * Age out pending prompts past the capture window to `expired` so the inbox
+ * can't grow without bound. Returns how many were expired. Idempotent and cheap
+ * (no-op UPDATE when nothing is stale).
+ */
+export async function expireStalePrompts(userId: string): Promise<number> {
+  const db = getAdminDb();
+  const cutoff = new Date(Date.now() - PROMPT_EXPIRY_MS).toISOString();
+  const { data, error } = await db
+    .from("coach_prompt")
+    .update({ status: "expired" })
+    .eq("user_id", userId)
+    .eq("status", "pending")
+    .lt("created_at", cutoff)
+    .select("id");
+  if (error) throw new Error(`expireStalePrompts: ${error.message}`);
+  return data?.length ?? 0;
 }
 
 export async function setPromptStatus(

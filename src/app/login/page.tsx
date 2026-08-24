@@ -6,6 +6,18 @@ import { clientEnv } from "@/lib/env";
 
 type Method = "password" | "magic";
 
+/**
+ * Where to land after sign-in: the proxy's `?next=` value when it's a safe
+ * same-origin path, otherwise the dashboard. Guards against open-redirects
+ * (protocol-relative `//host` or absolute URLs).
+ */
+function nextDestination(): string {
+  if (typeof window === "undefined") return "/";
+  const raw = new URLSearchParams(window.location.search).get("next");
+  if (raw && raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  return "/";
+}
+
 export default function LoginPage() {
   const configured = Boolean(
     clientEnv.NEXT_PUBLIC_SUPABASE_URL &&
@@ -30,7 +42,7 @@ export default function LoginPage() {
       });
       if (error) throw error;
       // Full navigation so the SSR layer picks up the freshly-set auth cookie.
-      window.location.assign("/");
+      window.location.assign(nextDestination());
     } catch (err) {
       setStatus("error");
       setError(err instanceof Error ? err.message : "Sign-in failed");
@@ -42,11 +54,14 @@ export default function LoginPage() {
     setStatus("working");
     setError(null);
     try {
+      const callback = new URL(
+        "/auth/callback",
+        clientEnv.NEXT_PUBLIC_APP_URL,
+      );
+      callback.searchParams.set("next", nextDestination());
       const { error } = await getBrowserDb().auth.signInWithOtp({
         email,
-        options: {
-          emailRedirectTo: `${clientEnv.NEXT_PUBLIC_APP_URL}/auth/callback`,
-        },
+        options: { emailRedirectTo: callback.toString() },
       });
       if (error) throw error;
       setStatus("sent");

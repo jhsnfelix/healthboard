@@ -5,6 +5,7 @@ import { type Source } from "@/lib/normalized/types";
 import {
   getBodySnapshot,
   getBodyTrendSeries,
+  getCircumferenceSeries,
   getConnections,
   getDerivedBriefing,
   getDerivedSeries,
@@ -17,7 +18,11 @@ import {
   type PromptContext,
 } from "@/lib/queries/dashboard";
 import { getCoachDailyNote } from "@/lib/coach/note";
-import { getPendingPrompts } from "@/lib/coach/prompting";
+import {
+  expireStalePrompts,
+  getPendingPromptsWithContext,
+  type PendingPromptView,
+} from "@/lib/coach/prompting";
 import { getPendingProposals, getActivePlanVersion } from "@/lib/coach/plan";
 import type { EvidenceTier, TrainingPlanVersionRow } from "@/lib/db/types";
 import { DashboardShell } from "@/components/shell/dashboard-shell";
@@ -25,11 +30,24 @@ import { DashboardShell } from "@/components/shell/dashboard-shell";
 // Always render fresh from the local DB (fast — no provider calls on this path).
 export const dynamic = "force-dynamic";
 
+// Only auto-open the "how did that go?" sheet for a session that just happened.
+// Anything older waits quietly in the Inbox tab instead of spamming on open.
+const AUTO_PROMPT_MAX_AGE_MS = 3 * 60 * 60 * 1000;
+
 interface CoachSurfaces {
   note: { note: string | null; evidence_tier: EvidenceTier | null } | null;
-  badge: number;
+  notifications: PendingPromptView[];
+  notificationCount: number;
+  proposalCount: number;
   planVersion: TrainingPlanVersionRow | null;
   logContext: PromptContext | null;
+}
+
+/** Whether a prompt's session is recent enough to interrupt with the sheet. */
+function isFresh(p: PendingPromptView): boolean {
+  const end = p.endTime ?? p.startTime;
+  if (!end) return false;
+  return Date.now() - new Date(end).getTime() <= AUTO_PROMPT_MAX_AGE_MS;
 }
 
 /** Coach reads for the dashboard, resilient to a pre-migration database. */
@@ -39,30 +57,45 @@ async function loadCoachSurfaces(
   briefingDay: string | null,
 ): Promise<CoachSurfaces> {
   try {
+    // Age out anything past the capture window before reading the inbox.
+    await expireStalePrompts(userId).catch(() => {});
+
     const [noteToday, noteFocus, prompts, proposals, planVersion] =
       await Promise.all([
         getCoachDailyNote(userId, calendarToday),
         briefingDay && briefingDay !== calendarToday
           ? getCoachDailyNote(userId, briefingDay)
           : Promise.resolve(null),
-        getPendingPrompts(userId),
+        getPendingPromptsWithContext(userId),
         getPendingProposals(userId),
         getActivePlanVersion(userId).catch(() => null),
       ]);
-    // Surface the freshest pending "feel" prompt in the Log-session sheet.
-    const feelPrompt = prompts.find((p) => p.kind === "feel");
-    const logContext = feelPrompt
-      ? await getPromptContext(feelPrompt.id)
+
+    // Auto-open the sheet only for the freshest still-recent "feel" prompt;
+    // the full backlog is surfaced in the Notifications tab.
+    const freshFeel = prompts.find((p) => p.kind === "feel" && isFresh(p));
+    const logContext = freshFeel
+      ? await getPromptContext(freshFeel.id)
       : null;
+
     return {
       note: noteToday ?? noteFocus,
-      badge: prompts.length + proposals.length,
+      notifications: prompts,
+      notificationCount: prompts.length,
+      proposalCount: proposals.length,
       planVersion,
       logContext,
     };
   } catch {
     // Coach tables not migrated yet — the rest of the dashboard still renders.
-    return { note: null, badge: 0, planVersion: null, logContext: null };
+    return {
+      note: null,
+      notifications: [],
+      notificationCount: 0,
+      proposalCount: 0,
+      planVersion: null,
+      logContext: null,
+    };
   }
 }
 
@@ -107,6 +140,7 @@ export default async function DashboardPage() {
     recentDays,
     bodySnapshot,
     bodyTrend,
+    bodyCircumference,
     briefing,
     derivedSeries,
   ] = await Promise.all([
@@ -116,7 +150,10 @@ export default async function DashboardPage() {
     getRecentActivities(40),
     getRecentDays(30),
     getBodySnapshot(),
-    getBodyTrendSeries(180),
+    // Two years so the yearly average view has history; the panel buckets these
+    // client-side, so the wider window is a cheap payload.
+    getBodyTrendSeries(730),
+    getCircumferenceSeries(730),
     getDerivedBriefing(),
     getDerivedSeries(90),
   ]);
@@ -165,13 +202,16 @@ export default async function DashboardPage() {
       showBody={showBody}
       bodySnapshot={bodySnapshot}
       bodyTrend={bodyTrend}
+      bodyCircumference={bodyCircumference}
       trends={trends}
       activities={activities}
       recentDays={recentDays}
       planVersion={coach.planVersion}
       latestBody={bodySnapshot.latest}
       logContext={coach.logContext}
-      pendingCount={coach.badge}
+      notifications={coach.notifications}
+      notificationCount={coach.notificationCount}
+      pendingCount={coach.proposalCount}
       hasConnection={hasConnection}
     />
   );

@@ -122,6 +122,19 @@ RLS restricts every table to its owner; the sync engine uses the service role.
    background sync by hitting `GET/POST /api/cron/sync` (guard with
    `SYNC_CRON_SECRET`) every 1–3 hours from Vercel Cron or a VPS crontab.
 
+### Staying signed in
+
+The app is built to sign you in once and keep you in: auth cookies use the
+`@supabase/ssr` ~400-day `maxAge` (see `src/lib/db/cookies.ts`), `src/proxy.ts`
+refreshes the session on every navigation and gates unauthenticated pages to
+`/login?next=…`, and `SessionKeepAlive` refreshes the token the moment a
+backgrounded tab/PWA is reopened. For this to hold, the Supabase project's
+**Auth → Sessions** settings must not impose a short "time-box" or inactivity
+timeout, and refresh-token rotation should keep a small reuse interval so a
+reopened offline client can still rotate its token. `NEXT_PUBLIC_APP_URL` must
+exactly match the deployed origin, or the magic-link `emailRedirectTo` will
+fail the code exchange and bounce back to `/login`.
+
 ---
 
 ## Provider notes / assumptions

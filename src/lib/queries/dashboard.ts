@@ -173,12 +173,18 @@ export interface BodyTrendPoint {
   weightKg: number | null;
   fatRatioPct: number | null;
   muscleMassKg: number | null;
+  muscleRatioPct: number | null;
   fatMassKg: number | null;
+  visceralFat: number | null;
+  bmi: number | null;
 }
 
 /**
- * Body-composition series over N days for the weight/fat/muscle trend chart.
- * One point per measurement (weigh-ins are sparse, so we don't bucket by day).
+ * Body-composition series over N days for the composition trend panel. One
+ * point per measurement (weigh-ins are sparse, so we don't bucket by day here —
+ * the panel does its own period averaging). Muscle % is taken from the device
+ * when present, else derived from muscle mass; BMI carries the last known
+ * height forward since scales report height only occasionally.
  */
 export async function getBodyTrendSeries(
   days = 180,
@@ -188,18 +194,78 @@ export async function getBodyTrendSeries(
   const { data, error } = await db
     .from("body_measurement")
     .select(
-      "measured_at, weight_kg, fat_ratio_pct, muscle_mass_kg, fat_mass_kg",
+      "measured_at, weight_kg, fat_ratio_pct, muscle_mass_kg, muscle_ratio_pct, fat_mass_kg, visceral_fat, height_m",
     )
     .not("weight_kg", "is", null) // skip same-timestamp pulse-only groups
     .gte("measured_at", since)
     .order("measured_at", { ascending: true });
   if (error) throw new Error(error.message);
+
+  let lastHeightM: number | null = null;
+  return (data ?? []).map((r) => {
+    if (r.height_m != null && r.height_m > 0) lastHeightM = r.height_m;
+    const muscleRatioPct =
+      r.muscle_ratio_pct ??
+      (r.muscle_mass_kg != null && r.weight_kg != null && r.weight_kg > 0
+        ? (r.muscle_mass_kg / r.weight_kg) * 100
+        : null);
+    const bmi =
+      r.weight_kg != null && lastHeightM != null && lastHeightM > 0
+        ? r.weight_kg / (lastHeightM * lastHeightM)
+        : null;
+    return {
+      date: r.measured_at,
+      weightKg: r.weight_kg,
+      fatRatioPct: r.fat_ratio_pct,
+      muscleMassKg: r.muscle_mass_kg,
+      muscleRatioPct,
+      fatMassKg: r.fat_mass_kg,
+      visceralFat: r.visceral_fat,
+      bmi,
+    };
+  });
+}
+
+export interface CircumferencePoint {
+  date: string;
+  waistCm: number | null;
+  chestCm: number | null;
+  hipsCm: number | null;
+  neckCm: number | null;
+  leftArmCm: number | null;
+  rightArmCm: number | null;
+  leftThighCm: number | null;
+  rightThighCm: number | null;
+}
+
+/** Tape-measurement series over N days for the composition trend panel. */
+export async function getCircumferenceSeries(
+  days = 180,
+): Promise<CircumferencePoint[]> {
+  const db = await getServerDb();
+  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const { data, error } = await db
+    .from("body_circumference")
+    .select(
+      "measured_at, waist_cm, chest_cm, hips_cm, neck_cm, left_arm_cm, right_arm_cm, left_thigh_cm, right_thigh_cm",
+    )
+    .gte("measured_at", since)
+    .order("measured_at", { ascending: true });
+  if (error) {
+    // Table not migrated yet — degrade to an empty series like derived reads do.
+    if (/body_circumference|schema cache/i.test(error.message)) return [];
+    throw new Error(error.message);
+  }
   return (data ?? []).map((r) => ({
     date: r.measured_at,
-    weightKg: r.weight_kg,
-    fatRatioPct: r.fat_ratio_pct,
-    muscleMassKg: r.muscle_mass_kg,
-    fatMassKg: r.fat_mass_kg,
+    waistCm: r.waist_cm,
+    chestCm: r.chest_cm,
+    hipsCm: r.hips_cm,
+    neckCm: r.neck_cm,
+    leftArmCm: r.left_arm_cm,
+    rightArmCm: r.right_arm_cm,
+    leftThighCm: r.left_thigh_cm,
+    rightThighCm: r.right_thigh_cm,
   }));
 }
 
